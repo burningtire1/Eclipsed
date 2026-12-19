@@ -1,0 +1,68 @@
+--[[
+	Library
+	Central shared state. Every other module requires this one; it requires nothing.
+]]
+
+local Library = {
+	Version = "1.0.0",
+
+	-- Public state
+	Flags = {}, -- [flag] = current value
+	Options = {}, -- [flag] = element object
+	Windows = {},
+	Unloaded = false,
+	FPS = 0,
+
+	-- Behaviour
+	NotifyOnError = true, -- show a toast when a callback errors
+	FontFamily = nil, -- nil = Builder Sans; set a font family json path to override
+
+	-- Internal
+	_connections = {},
+	_keybinds = {},
+	_depWatchers = {},
+	_onUnload = {},
+	_listening = nil,
+	_inited = false,
+}
+
+function Library:_Connect(signal, fn)
+	local connection = signal:Connect(fn)
+	table.insert(self._connections, connection)
+	return connection
+end
+
+-- Runs a user callback in its own thread so errors and yields never break the UI.
+function Library:_SafeCall(fn, ...)
+	if typeof(fn) ~= "function" then
+		return
+	end
+	local args = table.pack(...)
+	task.spawn(function()
+		local ok, err = pcall(fn, table.unpack(args, 1, args.n))
+		if not ok then
+			warn("[Eclipsed] Callback error: " .. tostring(err))
+			if self.NotifyOnError and self.Notify and not self.Unloaded then
+				self:Notify({ Title = "Callback error", Content = tostring(err), Type = "Error", Duration = 6 })
+			end
+		end
+	end)
+end
+
+function Library:_UpdateDependents(flag)
+	local watchers = self._depWatchers[flag]
+	if not watchers then
+		return
+	end
+	for _, element in ipairs(watchers) do
+		if not element._destroyed then
+			element:_CheckDeps()
+		end
+	end
+end
+
+function Library:OnUnload(fn)
+	table.insert(self._onUnload, fn)
+end
+
+return Library

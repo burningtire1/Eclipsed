@@ -1,126 +1,200 @@
 --[[
-    EclipsedUI Example Script
-    Demonstrates the full sleek dark hub layout and all UI components.
+	Eclipsed example: shows every element and feature.
+	Run this in your executor.
 ]]
 
-local EclipsedUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/burningtire1/Eclipsed/main/init.lua"))()
+local Eclipsed = loadstring(game:HttpGet("https://raw.githubusercontent.com/burningtire1/Eclipsed/main/dist/Eclipsed.lua"))()
 
-local Window = EclipsedUI:CreateWindow({
-    Title = "Eclipsed",
-    Version = "v1.0.0",
-    Icon = "zap",
-    ToggleKey = Enum.KeyCode.RightShift,
-    User = {
-        Name = "ra**********",
-        Plan = "Free"
-    }
+-- Optional: tweak anything in Style before building the window.
+Eclipsed:SetStyle({
+	WindowRadius = 10,
+	AnimationSpeed = 1,
+	NotificationPosition = "BottomRight",
+	Strings = { Search = "search..." },
 })
 
--- Categories
-local MainCat = Window:CreateCategory("Main")
-local OffenseCat = Window:CreateCategory("Offense")
-local DefenseCat = Window:CreateCategory("Defense")
-
--- Tabs
-local HomeTab = MainCat:CreateTab({ Name = "Home", Icon = "home" })
-local InfoTab = MainCat:CreateTab({ Name = "Info", Icon = "info" })
-local SafetyTab = MainCat:CreateTab({ Name = "Safety", Icon = "shield" })
-local LiveTab = MainCat:CreateTab({ Name = "Live", Icon = "flame" })
-local BuildsTab = MainCat:CreateTab({ Name = "Builds", Icon = "clipboard", Badge = 1 })
-
-local ShootingTab = OffenseCat:CreateTab({ Name = "Shooting", Icon = "crosshair" })
-local MeterTab = OffenseCat:CreateTab({ Name = "Meter", Icon = "gauge" })
-local DribblingTab = OffenseCat:CreateTab({ Name = "Dribbling", Icon = "sparkles" })
-local CombosTab = OffenseCat:CreateTab({ Name = "Combos", Icon = "layers" })
-
--- Home Tab Sections (Left & Right)
-local StatusSec = HomeTab:CreateSection({ Name = "Status", Icon = "clock", Side = "Right" })
-local Stats = StatusSec:AddStatGrid({
-    { Label = "session", Value = "18s" },
-    { Label = "features on", Value = "38" },
-    { Label = "fps", Value = "111" },
-    { Label = "ping", Value = "52 ms" },
-    { Label = "players", Value = "1 / 50" },
+local Window = Eclipsed:CreateWindow({
+	Title = "Eclipsed",
+	Subtitle = "v" .. Eclipsed.Version,
+	Icon = "moon",
+	Size = UDim2.fromOffset(740, 500),
+	Theme = "Eclipse",
+	ToggleKey = Enum.KeyCode.RightShift,
+	ConfigFolder = "Eclipsed/Example",
+	Watermark = true,
+	User = { Plan = "Free" },
 })
 
-local ServerSec = HomeTab:CreateSection({ Name = "Recent Servers", Icon = "server", Side = "Right" })
-ServerSec:AddDropdown({
-    Name = "Server",
-    Options = { "None yet", "US-East #104", "EU-West #22" },
-    Default = "None yet",
-    Callback = function(val)
-        print("Selected server:", val)
-    end
+--// Main ------------------------------------------------------------------------------------
+
+local Main = Window:AddCategory("Main")
+local Home = Main:AddTab({ Title = "Home", Icon = "house" })
+local MainMenu = Main:AddTab({ Title = "Main Menu", Icon = "log-in", Badge = 1 })
+
+-- Home: profile + live status (like the second screenshot)
+local Profile = Home:AddSection({ Title = "Profile", Icon = "user", Side = "Left" })
+Profile:AddImage({ Image = nil --[[ put an image asset id here ]], Height = 90, Caption = "PROFILE" })
+Profile:AddTable({
+	Columns = { "What", "Now" },
+	Widths = { 0.45, 0.55 },
+	Rows = {
+		{ "Coins", "31,800" },
+		{ "Rep", "Starter · 0 XP" },
+		{ "Login Streak", "Day 2" },
+		{ "Season Pass", "Tier 0 · 0 XP" },
+	},
 })
-ServerSec:AddButton({
-    Name = "Join Server",
-    Callback = function()
-        Window:Notify({
-            Title = "Server",
-            Description = "Joining selected server...",
-            Icon = "server",
-            Duration = 3
-        })
-    end
+Profile:AddTable({
+	Columns = { "Daily Task", "Progress", "Level" },
+	Widths = { 0.5, 0.25, 0.25 },
+	Rows = {
+		{ "Block 2 shots", "0/2", { Text = "Easy", Color = "Success" } },
+		{ "Win 2 games", "0/2", { Text = "Easy", Color = "Success" } },
+		{ "Score 80 points", "0/80", { Text = "Hard", Color = "Error" } },
+	},
 })
 
-local TipSec = HomeTab:CreateSection({ Name = "Tip", Icon = "lightbulb", Side = "Right" })
-TipSec:AddParagraph({
-    Text = "Your settings save themselves. There's nothing to press."
+local Status = Home:AddSection({ Title = "Status", Icon = "activity", Side = "Right" })
+local StatusTiles = Status:AddStats({
+	Columns = 3,
+	Items = {
+		{ Id = "session", Title = "session", Value = "0s" },
+		{ Id = "features", Title = "features on", Value = "0" },
+		{ Id = "fps", Title = "fps", Value = "0" },
+		{ Id = "ping", Title = "ping", Value = "0 ms" },
+		{ Id = "players", Title = "players", Value = "0" },
+	},
 })
 
--- Shooting Tab (Showcasing all interactive controls)
-local AimSec = ShootingTab:CreateSection({ Name = "Auto Green & Aim", Icon = "crosshair", Side = "Left" })
-AimSec:AddToggle({
-    Name = "Auto Green",
-    Default = true,
-    Callback = function(v) print("Auto Green:", v) end
+local started = os.clock()
+task.spawn(function()
+	while not Eclipsed.Unloaded do
+		local on = 0
+		for _, value in pairs(Eclipsed.Flags) do
+			if value == true then
+				on = on + 1
+			end
+		end
+		StatusTiles:Set("session", math.floor(os.clock() - started) .. "s")
+		StatusTiles:Set("features", on)
+		StatusTiles:Set("fps", Eclipsed:GetFPS())
+		StatusTiles:Set("ping", Eclipsed:GetPing() .. " ms")
+		StatusTiles:Set("players", #game:GetService("Players"):GetPlayers() .. " / " .. game:GetService("Players").MaxPlayers)
+		task.wait(1)
+	end
+end)
+
+local Servers = Home:AddSection({ Title = "Recent Servers", Icon = "server", Side = "Right" })
+Servers:AddDropdown("RecentServer", { Title = "Server", Values = {}, Placeholder = "None yet", Save = false })
+Servers:AddButton({ Title = "Join Server", Callback = function()
+	Eclipsed:Notify({ Title = "Servers", Content = "Pick a server first.", Type = "Warning" })
+end })
+
+local Tip = Home:AddSection({ Title = "Tip", Icon = "lightbulb", Side = "Right" })
+Tip:AddLabel("Your settings save themselves. There's nothing to press.")
+
+-- Main Menu (like the first screenshot)
+local SaveSlot = MainMenu:AddSection({ Title = "Save Slot", Icon = "save", Side = "Left" })
+SaveSlot:AddDropdown("Slot", { Title = "Slot", Description = "Which save to play on", Values = { "1", "2", "3" }, Default = "1" })
+SaveSlot:AddToggle("AutoSelectSlot", { Title = "Auto Select Slot", Description = "Picks that save for you" })
+SaveSlot:AddButton({ Title = "Select Slot", Description = "Picks that save now", Callback = function()
+	Eclipsed:Notify({ Title = "Slot", Content = "Selected slot " .. tostring(Eclipsed.Flags.Slot), Type = "Success" })
+end })
+
+local Character = MainMenu:AddSection({ Title = "Character", Icon = "shuffle", Side = "Left" })
+Character:AddButton({ Title = "Randomize Character", Description = "Rolls you a random look", Callback = function() end })
+
+local Spins = MainMenu:AddSection({ Title = "Spins", Icon = "dices", Side = "Left" })
+Spins:AddLabel("Spins left: -")
+Spins:AddDropdown("SpinRaces", {
+	Title = "Races",
+	Description = "Stops once it lands one",
+	Values = { "Human", "Elf", "Dwarf", "Orc", "Angel", "Demon" },
+	Multi = true,
 })
-AimSec:AddSlider({
-    Name = "Release Timing",
-    Min = 0,
-    Max = 100,
-    Default = 65,
-    Increment = 1,
-    Suffix = "%",
-    Callback = function(v) print("Timing:", v) end
+Spins:AddToggle("SpinRace", { Title = "Spin Race", Risky = true })
+
+local Play = MainMenu:AddSection({ Title = "Play", Icon = "play", Side = "Right" })
+Play:AddToggle("AutoPlay", { Title = "Auto Play", Description = "Joins a server for you" })
+Play:AddToggle("SkipLoading", { Title = "Skip Loading Screen", Description = "Gets you past click to continue" })
+Play:AddButton({ Title = "Play Now", Description = "Joins a server now", Style = "Primary", Callback = function() end })
+
+local Private = MainMenu:AddSection({ Title = "Private Server", Icon = "server", Side = "Right" })
+Private:AddInput("ServerCode", { Title = "Server Code", Placeholder = "ABC1234", Description = "Your 7 letter code", MaxLength = 7 })
+Private:AddToggle("AutoJoinPrivate", { Title = "Auto Join Private Server", Description = "Joins your code for you" })
+Private:AddButton({ Title = "Join Private Server", Description = "Joins your code now", Callback = function() end })
+
+--// Combat ----------------------------------------------------------------------------------
+
+local CombatCategory = Window:AddCategory("Combat")
+local Combat = CombatCategory:AddTab({ Title = "Combat", Icon = "sword" })
+local Visuals = CombatCategory:AddTab({ Title = "Visuals", Icon = "eye" })
+
+local Aim = Combat:AddSection({ Title = "Aim Assist", Icon = "crosshair", Side = "Left" })
+local AimToggle = Aim:AddToggle("AimAssist", {
+	Title = "Aim Assist",
+	Description = "Hold the key to lock on",
+	Callback = function(on)
+		print("Aim assist:", on)
+	end,
 })
-AimSec:AddDropdown({
-    Name = "Shot Type",
-    Options = { "Jumpshot", "Fadeaway", "Layup", "Dunk" },
-    Default = "Jumpshot",
-    Callback = function(v) print("Shot Type:", v) end
+AimToggle:AddKeybind({ Default = Enum.KeyCode.E, Mode = "Hold" })
+Aim:AddSlider("AimFov", { Title = "FOV", Min = 10, Max = 360, Default = 90, Suffix = "°", DependsOn = { "AimAssist", true } })
+Aim:AddSlider("AimSmooth", { Title = "Smoothness", Min = 0, Max = 1, Increment = 0.05, Default = 0.35, DependsOn = { "AimAssist", true } })
+Aim:AddDropdown("AimPart", { Title = "Target Part", Values = { "Head", "Torso", "Closest" }, Default = "Head", DependsOn = { "AimAssist", true } })
+
+local Movement = Combat:AddSection({ Title = "Movement", Icon = "gauge", Side = "Right" })
+Movement:AddToggle("SpeedEnabled", { Title = "Speed", Style = "Switch" }):AddKeybind({ Default = Enum.KeyCode.X })
+Movement:AddSlider("WalkSpeed", {
+	Title = "Walk Speed",
+	Min = 16,
+	Max = 120,
+	Default = 16,
+	Callback = function(value)
+		local character = game:GetService("Players").LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and Eclipsed.Flags.SpeedEnabled then
+			humanoid.WalkSpeed = value
+		end
+	end,
 })
-AimSec:AddMultiDropdown({
-    Name = "Active Zones",
-    Options = { "Corner 3", "Wing 3", "Top of Key", "Mid-Range", "Paint" },
-    Default = { "Corner 3", "Top of Key" },
-    Callback = function(list) print("Zones:", table.concat(list, ", ")) end
-})
-AimSec:AddKeybind({
-    Name = "Quick Shoot Key",
-    Default = Enum.KeyCode.E,
-    Callback = function(key)
-        print("Pressed:", key.Name)
-    end
+Movement:AddKeybind("DashKey", { Title = "Dash", Default = Enum.KeyCode.Q, Callback = function()
+	print("Dash!")
+end })
+Movement:AddToggle("Fly", { Title = "Fly", Locked = true, LockedReason = "Premium only" })
+
+local Target = Combat:AddSection({ Title = "Target", Icon = "user-round", Side = "Right" })
+Target:AddDropdown("TargetPlayer", { Title = "Player", SpecialType = "Player", AllowNull = true, Save = false })
+Target:AddButtonRow({
+	{ Title = "Teleport", Callback = function() end },
+	{ Title = "Spectate", Callback = function() end },
 })
 
-local ConfigSec = ShootingTab:CreateSection({ Name = "Custom Config", Icon = "sliders", Side = "Right" })
-ConfigSec:AddInput({
-    Name = "Config Name",
-    Placeholder = "e.g. Comp 3v3",
-    Callback = function(text)
-        print("Config:", text)
-    end
-})
-ConfigSec:AddButton({
-    Name = "Test Notification",
-    Callback = function()
-        Window:Notify({
-            Title = "EclipsedUI",
-            Description = "All systems operational!",
-            Icon = "bell",
-            Duration = 3
-        })
-    end
-})
+local Esp = Visuals:AddSection({ Title = "ESP", Icon = "scan-eye", Side = "Left" })
+Esp:AddToggle("EspBoxes", { Title = "Boxes" }):AddColorPicker({ Default = Color3.fromRGB(167, 139, 250) })
+Esp:AddToggle("EspNames", { Title = "Names" }):AddColorPicker({ Default = Color3.new(1, 1, 1) })
+Esp:AddToggle("EspHealth", { Title = "Health Bar" })
+Esp:AddColorPicker("EspFill", { Title = "Fill Color", Default = Color3.fromRGB(244, 63, 94), Transparency = 0.5 })
+
+local World = Visuals:AddSection({ Title = "World", Icon = "sun", Side = "Right" })
+World:AddSlider("ClockTime", { Title = "Time of Day", Min = 0, Max = 24, Increment = 0.5, Default = 14 })
+World:AddProgress({ Title = "Season Pass", Value = 42, Max = 100 })
+World:AddDivider("Info")
+World:AddParagraph({ Title = "About Visuals", Content = "Colors save with your config. Right-click a keybind chip to change its mode." })
+
+--// Floating panel (like the "Features" panel in the first screenshot) ------------------------
+
+local Features = Window:AddPanel({ Title = "Features", Icon = "list-checks", Position = UDim2.fromOffset(24, 220), Width = 205 })
+for _, name in ipairs({ "Show Level", "Show Race", "Show Lineage", "Nen Bar", "Boxes", "Health Bar", "Custom cursor" }) do
+	Features:AddToggle("Feature_" .. string.gsub(name, "%s", ""), { Title = name, Default = true })
+end
+
+--// Settings ----------------------------------------------------------------------------------
+
+Window:AddSettingsTab({ Category = "Other" })
+
+Eclipsed:OnUnload(function()
+	print("Eclipsed unloaded, clean up your features here.")
+end)
+
+Eclipsed:Notify({ Title = "Eclipsed", Content = "Loaded. Press <b>RShift</b> to toggle the menu.", Type = "Success" })
