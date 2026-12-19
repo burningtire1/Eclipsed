@@ -1,0 +1,167 @@
+# Eclipsed UI Library
+
+> Eclipsed is a Roblox (Luau) UI library for script executors. It is loaded from a single file with loadstring. It builds a dark, card-based window with a sidebar of categories and tabs, two-column sections, auto-saving configs, themes and notifications. This file is written for AI assistants that generate scripts using Eclipsed. Follow the rules exactly: they reflect how the code really behaves.
+
+Full human reference: docs/API.md. Source layout and build: docs/ARCHITECTURE.md. Working demo: Example.lua.
+
+## Load (always this exact line)
+
+```lua
+local Eclipsed = loadstring(game:HttpGet("https://raw.githubusercontent.com/burningtire1/Eclipsed/main/dist/Eclipsed.lua"))()
+```
+
+## Object hierarchy
+
+Eclipsed -> Window -> Category (optional) -> Tab -> Section -> Element
+Window -> Panel -> Element (a floating card holding the same elements as a section)
+
+- `Eclipsed:CreateWindow(opts)` returns a Window.
+- `Window:AddCategory("Name")` returns a Category. `Category:AddTab({ Title, Icon })` returns a Tab.
+- `Window:AddTab({ Title, Icon })` returns a Tab with no category.
+- `Tab:AddSection({ Title, Icon, Side = "Left" | "Right" })` returns a Section.
+- Elements are added to Sections or Panels only, never directly to a Tab or Window.
+
+## Rules
+
+1. Value elements (Toggle, Slider, Dropdown, Input, Keybind, ColorPicker) take a unique flag string as their first argument: `Section:AddToggle("Flag", { ... })`. Equivalent: `Section:AddToggle({ Flag = "Flag", ... })`.
+2. Display/action elements (Button, ButtonRow, Label, Paragraph, Divider, Spacer, Table, Stats, Image, Progress) take no flag: `Section:AddButton({ ... })`.
+3. Read values with `Eclipsed.Flags.Flag`. Get the element object with `Eclipsed.Options.Flag`.
+4. Saving and loading are automatic. Do NOT call any Load function at the end of the script. Saved values are applied as each element is created, which fires its Callback.
+5. `element:Set(value)` fires the Callback. Use `element:Set(value, true)` to change it silently.
+6. Callbacks run in their own thread (task.spawn). They may yield. Errors are caught and shown as a toast.
+7. `Eclipsed:SetStyle({...})` must be called BEFORE `CreateWindow`. Themes can change at any time.
+8. Icons are Molto names in kebab-case from the Lucide set by default ("house", "sword", "settings", "crosshair", "eye", "user"). Unknown names are hidden silently, never an error.
+9. Flags are global. Never reuse a flag name. Do not use the `Eclipsed_` prefix, which the settings tab reserves.
+10. Put cleanup in `Eclipsed:OnUnload(fn)`, and make loops stop with `while not Eclipsed.Unloaded do ... end`.
+11. Colours in options are either a theme key string ("Accent", "Success", "Error", "SubText"...) or a Color3.
+12. Write Luau for Roblox: use `task.wait` and `task.spawn`, not `wait` or `spawn`.
+
+## CreateWindow options (all optional)
+
+Title (string), Subtitle (string), Icon (Molto name, overrides Logo), Logo (nil = built-in logo | asset id | image URL | false),
+Size (UDim2, default 720x480), MinSize (Vector2), SidebarWidth (number), Theme ("Eclipse" | "Onyx" | "Midnight" | "Crimson" | "Emerald" | "Amber" | "Rose" | "Daylight" | table),
+Accent (Color3), ToggleStyle ("Checkbox" | "Switch"), ToggleKey (Enum.KeyCode, default RightShift), Scale (number), AutoScale (bool),
+Resizable (bool), Search (bool), Watermark (bool | { Text, Game, FPS, Ping, Time, TimeFormat }), KeybindList (bool),
+MobileButton (bool, default auto on touch devices), User ({ Name, Plan, Status, Avatar, Mask } | false),
+ConfigFolder (string), SaveConfig (bool), AutoSave (bool), AutoLoad (bool), IconProvider (string), Font (string), Style (table), ReplacePrevious (bool).
+
+## Element signatures
+
+Options every element accepts: Title, Description, Callback, Tooltip, Visible, Locked, LockedReason, DependsOn = { "OtherFlag", value }, Save = false, SaveTo = "config" | "interface", Risky.
+Methods every element has: Get(), Set(v, silent), OnChanged(fn), SetTitle(t), SetDescription(t), SetVisible(b), SetLocked(b, reason), DependsOn(flag, value), Destroy().
+
+```lua
+-- Toggle: Callback(bool)
+local t = Section:AddToggle("Flag", { Title = "", Description = "", Default = false, Style = "Checkbox" | "Switch", Callback = function(v) end })
+t:AddKeybind({ Default = Enum.KeyCode.F, Mode = "Toggle" | "Hold" })   -- the key flips (Toggle) or holds (Hold) the toggle; returns a Keybind
+t:AddColorPicker({ Default = Color3.new(1, 0, 0), Transparency = 0 })  -- returns a ColorPicker
+
+-- Slider: Callback(number)
+Section:AddSlider("Flag", { Title = "", Min = 0, Max = 100, Default = 50, Increment = 1, Suffix = "", Prefix = "", CallbackOnRelease = false, Callback = function(v) end })
+
+-- Dropdown: Callback(value) or Callback({values}) when Multi
+Section:AddDropdown("Flag", { Title = "", Values = { "A", "B" }, Default = "A", Multi = false, AllowNull = false, Searchable = nil, Placeholder = "--", Callback = function(v) end })
+Section:AddDropdown("Flag", { Title = "Player", SpecialType = "Player", AllowNull = true })  -- live player-name list
+-- methods: SetValues(list) (alias Refresh), AddValue(v), RemoveValue(v), Open(), Close()
+
+-- Input: Callback(string), or number when Numeric. Fires on Enter / focus lost unless Live = true
+Section:AddInput("Flag", { Title = "", Placeholder = "", Default = "", Numeric = false, MaxLength = nil, Live = false, Callback = function(v) end })
+
+-- Keybind: Callback(state) on press, ChangedCallback(keyName) on rebind
+Section:AddKeybind("Flag", { Title = "", Default = Enum.KeyCode.Q, Mode = "Toggle" | "Hold" | "Always", Callback = function(state) end, ChangedCallback = function(key) end })
+-- methods: GetState(), SetMode(mode), Set(key, mode)
+
+-- ColorPicker: Callback(Color3, transparency)
+Section:AddColorPicker("Flag", { Title = "", Default = Color3.new(1, 1, 1), Transparency = nil, Callback = function(color, transparency) end })
+
+-- No flag:
+Section:AddButton({ Title = "", Description = "", Icon = nil, Style = "Primary" | nil, Confirm = false, Callback = function() end })
+Section:AddButton("Title", function() end)
+Section:AddButtonRow({ { Title = "A", Callback = fn }, { Title = "B", Confirm = true, Callback = fn } })
+Section:AddLabel("text")                                   -- :SetText(t), :SetColor(c)
+Section:AddLabel({ Text = "", Color = "SubText", TextSize = 13, Align = "Left" })
+Section:AddParagraph({ Title = "", Content = "" })          -- :SetContent(t)
+Section:AddDivider("optional text")
+Section:AddSpacer(8)
+Section:AddTable({ Columns = { "A", "B" }, Widths = { 0.5, 0.5 }, Rows = { { "x", { Text = "y", Color = "Success" } } } })  -- :AddRow, :SetRows, :SetCell(r, c, v), :Clear
+Section:AddStats({ Columns = 3, Items = { { Id = "fps", Title = "fps", Value = "0" } } })  -- :Set(id, value)
+Section:AddImage({ Image = 123456, Height = 100, Caption = "TEXT" })                         -- :SetImage, :SetCaption
+Section:AddProgress({ Title = "", Value = 0, Max = 100 })                                    -- :SetValue(n)
+```
+
+## Other APIs
+
+```lua
+Eclipsed:Notify({ Title = "", Content = "", Type = "Info" | "Success" | "Warning" | "Error", Duration = 5 })
+Window:Dialog({ Title = "", Content = "", Buttons = { { Title = "Cancel" }, { Title = "OK", Style = "Primary", Callback = fn } } })
+local Panel = Window:AddPanel({ Title = "", Icon = "", Position = UDim2.fromOffset(20, 200), Width = 210 })  -- then Panel:AddToggle(...)
+Window:AddSettingsTab({ Category = "Other" })  -- ready-made theme / config / keybind / unload tab; returns the Tab
+Window.Config:Save(name), :Load(name), :Delete(name), :List(), :SetAutoLoad(name | false), :Export(), :Import(json)
+Eclipsed:SetTheme("Midnight"); Eclipsed:SetAccent(Color3); Eclipsed:AddTheme(name, colors); Eclipsed:SetThemeColor(key, Color3)
+Eclipsed:SetStyle({ WindowRadius = 10, ElementHeight = 30, TextScale = 1, AnimationSpeed = 1, LogoSize = 18, NotificationPosition = "BottomRight", Strings = { Search = "search..." } })
+Eclipsed:GetFPS(); Eclipsed:GetPing(); Eclipsed:OnUnload(fn); Eclipsed:Unload()
+Window:Toggle(); Window:SetVisible(bool); Window:SelectTab(tab); Tab:Select(); Section:SetCollapsed(bool)
+```
+
+Theme keys: Background, Sidebar, Section, Element, ElementHover, Border, Text, SubText, Placeholder, Accent, AccentText, Success, Warning, Error.
+
+## Canonical template (copy this shape)
+
+```lua
+local Eclipsed = loadstring(game:HttpGet("https://raw.githubusercontent.com/burningtire1/Eclipsed/main/dist/Eclipsed.lua"))()
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local Window = Eclipsed:CreateWindow({
+	Title = "My Hub",
+	Subtitle = "v1.0",
+	ConfigFolder = "MyHub/" .. game.PlaceId,
+})
+
+local Main = Window:AddCategory("Main")
+local Player = Main:AddTab({ Title = "Player", Icon = "user" })
+
+local Movement = Player:AddSection({ Title = "Movement", Icon = "gauge", Side = "Left" })
+
+local function ApplySpeed()
+	local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = Eclipsed.Flags.SpeedEnabled and Eclipsed.Flags.WalkSpeed or 16
+	end
+end
+
+Movement:AddToggle("SpeedEnabled", {
+	Title = "Speed",
+	Description = "Changes your walk speed",
+	Callback = ApplySpeed,
+}):AddKeybind({ Default = Enum.KeyCode.X })
+
+Movement:AddSlider("WalkSpeed", {
+	Title = "Walk Speed",
+	Min = 16, Max = 100, Default = 16,
+	DependsOn = { "SpeedEnabled", true },
+	Callback = ApplySpeed,
+})
+
+Window:AddSettingsTab({ Category = "Other" })
+
+Eclipsed:OnUnload(function()
+	local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = 16
+	end
+end)
+
+Eclipsed:Notify({ Title = "My Hub", Content = "Loaded.", Type = "Success" })
+```
+
+## Common mistakes to avoid
+
+- Calling `Window:AddSection` or `Window:AddToggle`. Sections belong to Tabs, and elements belong to Sections.
+- Forgetting the flag on value elements, or passing a flag to a Button or Label.
+- Reading `toggle.Value` from a stale local instead of `Eclipsed.Flags.Flag` inside other callbacks (both work, but Flags is always current).
+- Expecting a Callback NOT to run on start. If a value was saved, it is applied on creation and the Callback fires.
+- Using `Default` to force a value every run. A saved value overrides `Default`. Use `Save = false` when a value must not persist.
+- Calling `SetStyle` after `CreateWindow` and expecting sizes to change. Only theme colours update live.
+- Inventing elements that don't exist (there is no AddColorWheel, AddSearchBar or AddCheckbox; a checkbox is AddToggle with Style = "Checkbox").
+- Using icon names with prefixes like "lucide:house". Use "house".

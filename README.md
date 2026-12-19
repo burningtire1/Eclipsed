@@ -2,6 +2,15 @@
 
 A dark, card-based Roblox UI library for executors. It has a sidebar with categories, two-column sections, built-in auto-saving configs, themes, a watermark, a keybind list, floating panels, notifications and dialogs. Icons come from [Molto](https://molto.pages.dev) (Lucide by default).
 
+## Documentation
+
+| Doc | For |
+|---|---|
+| [docs/API.md](docs/API.md) | The complete reference: every option, method and callback, plus troubleshooting |
+| [llms.txt](llms.txt) | AI assistants (ChatGPT, Claude, Copilot...): a compact spec with rules, a template and common mistakes. Paste it into your AI chat before asking for a script |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the source is organised and how to add features |
+| [Example.lua](Example.lua) | A working demo of every feature |
+
 ## Project layout
 
 ```
@@ -20,6 +29,8 @@ src/                  source modules (edit these)
   Main.lua            entry point and global keybind handler
   Elements/           Toggle, Keybind, ColorPicker, Button, Slider, Dropdown, Input, Display
   Window/             Window, Tab (categories/tabs/sections), Extras (panels, dialog, watermark...)
+docs/                 API reference and architecture guide
+llms.txt              compact spec for AI assistants
 tools/build.js        bundles src/ into dist/Eclipsed.lua
 dist/Eclipsed.lua     the single file you loadstring
 Example.lua           demo of every feature
