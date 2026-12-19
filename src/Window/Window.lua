@@ -4,7 +4,7 @@
 		Title = "Eclipsed",
 		Subtitle = "v1.0",
 		Icon = nil,                          -- Molto icon name (tinted with the accent colour)
-		Logo = Eclipsed.Logo,                -- image asset id or URL, used when Icon is nil; false = none
+		Logo = nil,                          -- nil = built-in Eclipsed logo, asset id / image URL, or false = none
 		Size = UDim2.fromOffset(720, 480),
 		MinSize = Vector2.new(560, 380),
 		SidebarWidth = 196,
@@ -34,6 +34,7 @@ local Theme = require("Theme")
 local Style = require("Style")
 local Util = require("Util")
 local Icons = require("Icons")
+local Logo = require("Logo")
 local Config = require("Config")
 local Classes = require("Classes")
 
@@ -183,19 +184,10 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(1, 0, 0, Style.HeaderHeight),
 		Parent = sidebar,
 	})
-	local logoImage = options.Icon
-	local logoTint = "Accent"
-	if not logoImage and options.Logo ~= false then
-		logoImage = options.Logo or Library.Logo
-		logoTint = "Text"
-	end
-	local _, hasLogo = Icons.Create(logoImage, 26, logoTint, {
-		Name = "Logo",
+	local hasLogo = window:_CreateLogo(header, 26, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 14, 0.5, 0),
-		Parent = header,
 	})
-	window.LogoImage = logoImage
 	local textX = hasLogo and 48 or 16
 	window.TitleLabel = Text({
 		Name = "Title",
@@ -434,6 +426,31 @@ function Library:CreateWindow(options)
 	return window
 end
 
+--// Logo ---------------------------------------------------------------------------------
+
+-- Icon (Molto, accent tinted) > Logo image / URL > built-in drawn logo. Logo = false hides it.
+function Window:_CreateLogo(parent, size, props)
+	local options = self.Options
+	props = props or {}
+	props.Parent = parent
+	if options.Icon then
+		local _, found = Icons.Create(options.Icon, size, "Accent", props)
+		return found
+	end
+	if options.Logo == false then
+		return false
+	end
+	local image = options.Logo or Library.Logo
+	if image then
+		local _, found = Icons.Create(image, size, "Text", props)
+		if found then
+			return true
+		end
+	end
+	Logo.Create(size, "Text", props)
+	return true
+end
+
 --// Profile footer -------------------------------------------------------------------
 
 function Window:_BuildProfile(sidebar, user)
@@ -601,7 +618,8 @@ function Window:SetVisible(visible)
 			self._hintShown = true
 			Library:Notify({
 				Title = self.Title,
-				Content = string.format(Style.Strings.ReopenHint, Util.KeyName(self.ToggleKey)),
+				Content = self._mobileButton and Style.Strings.ReopenHintMobile
+					or string.format(Style.Strings.ReopenHint, Util.KeyName(self.ToggleKey)),
 				Duration = 4,
 			})
 		end

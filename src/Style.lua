@@ -82,6 +82,7 @@ local Style = {
 		Keybinds = "Keybinds",
 		NoKeybinds = "No keybinds set",
 		ReopenHint = "Press <b>%s</b> to open the menu again.",
+		ReopenHintMobile = "Tap the floating button to open the menu again.",
 		CloseTitle = "Close %s?",
 		CloseContent = "This unloads the interface and stops every feature. Your settings stay saved.",
 		Cancel = "Cancel",

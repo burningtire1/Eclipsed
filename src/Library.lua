@@ -16,7 +16,7 @@ local Library = {
 	-- Behaviour
 	NotifyOnError = true, -- show a toast when a callback errors
 	FontFamily = nil, -- nil = Builder Sans; set a font family json path to override
-	Logo = "https://raw.githubusercontent.com/burningtire1/Eclipsed/main/assets/logo.png",
+	Logo = nil, -- nil = the built-in drawn Eclipsed logo; or an asset id / image URL
 
 	-- Internal
 	_connections = {},

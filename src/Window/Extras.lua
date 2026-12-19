@@ -315,7 +315,7 @@ end
 function Window:_BuildMobileButton(options)
 	local show = options.MobileButton
 	if show == nil then
-		show = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		show = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	end
 	if not show then
 		return
@@ -329,10 +329,9 @@ function Window:_BuildMobileButton(options)
 		Theme = { BackgroundColor3 = "Sidebar", TextColor3 = "Accent" },
 		Parent = self.Gui,
 	}, { Util.Round(), Util.Stroke("Accent", 1.5) })
-	local _, found = Icons.Create(self.LogoImage, 24, options.Icon and "Accent" or "Text", {
+	local found = self:_CreateLogo(button, 24, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Parent = button,
 	})
 	if not found then
 		button.Text = string.sub(self.Title, 1, 1)

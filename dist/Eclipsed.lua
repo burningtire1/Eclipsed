@@ -3065,7 +3065,7 @@ local Library = {
 	-- Behaviour
 	NotifyOnError = true, -- show a toast when a callback errors
 	FontFamily = nil, -- nil = Builder Sans; set a font family json path to override
-	Logo = "https://raw.githubusercontent.com/burningtire1/Eclipsed/main/assets/logo.png",
+	Logo = nil, -- nil = the built-in drawn Eclipsed logo; or an asset id / image URL
 
 	-- Internal
 	_connections = {},
@@ -3116,6 +3116,72 @@ function Library:OnUnload(fn)
 end
 
 return Library
+end
+
+-- ======================================================================
+-- Logo
+-- ======================================================================
+__modules["Logo"] = function()
+--[[
+	Logo
+	The Eclipsed logo drawn with rotated, rounded Frames instead of an image, so it needs
+	no upload, no download and no getcustomasset. It works on every executor (PC and mobile),
+	stays sharp at any size and follows the theme colour.
+
+	Logo.Create(size, themeKey, props) -> Frame
+]]
+
+local Util = require("Util")
+
+local Create = Util.Create
+
+local Logo = {}
+
+-- Bars measured from the original 256x256 artwork, normalised to a 140px box at (58, 58).
+-- { centerX, centerY, length }, all bars are 13px thick and rotated -45 degrees.
+local BOX_ORIGIN, BOX_SIZE, THICKNESS = 58, 140, 13
+local BARS = {
+	{ 108.8, 105.7, 118.8 },
+	{ 141.5, 106.5, 117.4 },
+	{ 138.8, 142.7, 138.6 },
+	{ 155.8, 158.8, 91.9 },
+	{ 81.3, 166.2, 33.9 },
+}
+
+function Logo.Create(size, themeKey, props)
+	local holder = Create("Frame", {
+		Name = "Logo",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(size or 24, size or 24),
+	})
+	for index, bar in ipairs(BARS) do
+		Create("Frame", {
+			Name = "Bar" .. index,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale((bar[1] - BOX_ORIGIN) / BOX_SIZE, (bar[2] - BOX_ORIGIN) / BOX_SIZE),
+			Size = UDim2.fromScale(bar[3] / BOX_SIZE, THICKNESS / BOX_SIZE),
+			Rotation = -45,
+			Theme = { BackgroundColor3 = themeKey or "Text" },
+			Parent = holder,
+		}, { Util.Round() })
+	end
+	local parent
+	if props then
+		for key, value in pairs(props) do
+			if key == "Parent" then
+				parent = value
+			else
+				holder[key] = value
+			end
+		end
+	end
+	if parent then
+		holder.Parent = parent
+	end
+	return holder
+end
+
+return Logo
 end
 
 -- ======================================================================
@@ -4022,6 +4088,7 @@ local Style = {
 		Keybinds = "Keybinds",
 		NoKeybinds = "No keybinds set",
 		ReopenHint = "Press <b>%s</b> to open the menu again.",
+		ReopenHintMobile = "Tap the floating button to open the menu again.",
 		CloseTitle = "Close %s?",
 		CloseContent = "This unloads the interface and stops every feature. Your settings stay saved.",
 		Cancel = "Cancel",
@@ -5050,7 +5117,7 @@ end
 function Window:_BuildMobileButton(options)
 	local show = options.MobileButton
 	if show == nil then
-		show = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		show = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	end
 	if not show then
 		return
@@ -5064,10 +5131,9 @@ function Window:_BuildMobileButton(options)
 		Theme = { BackgroundColor3 = "Sidebar", TextColor3 = "Accent" },
 		Parent = self.Gui,
 	}, { Util.Round(), Util.Stroke("Accent", 1.5) })
-	local _, found = Icons.Create(self.LogoImage, 24, options.Icon and "Accent" or "Text", {
+	local found = self:_CreateLogo(button, 24, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Parent = button,
 	})
 	if not found then
 		button.Text = string.sub(self.Title, 1, 1)
@@ -5805,7 +5871,7 @@ __modules["Window/Window"] = function()
 		Title = "Eclipsed",
 		Subtitle = "v1.0",
 		Icon = nil,                          -- Molto icon name (tinted with the accent colour)
-		Logo = Eclipsed.Logo,                -- image asset id or URL, used when Icon is nil; false = none
+		Logo = nil,                          -- nil = built-in Eclipsed logo, asset id / image URL, or false = none
 		Size = UDim2.fromOffset(720, 480),
 		MinSize = Vector2.new(560, 380),
 		SidebarWidth = 196,
@@ -5835,6 +5901,7 @@ local Theme = require("Theme")
 local Style = require("Style")
 local Util = require("Util")
 local Icons = require("Icons")
+local Logo = require("Logo")
 local Config = require("Config")
 local Classes = require("Classes")
 
@@ -5984,19 +6051,10 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(1, 0, 0, Style.HeaderHeight),
 		Parent = sidebar,
 	})
-	local logoImage = options.Icon
-	local logoTint = "Accent"
-	if not logoImage and options.Logo ~= false then
-		logoImage = options.Logo or Library.Logo
-		logoTint = "Text"
-	end
-	local _, hasLogo = Icons.Create(logoImage, 26, logoTint, {
-		Name = "Logo",
+	local hasLogo = window:_CreateLogo(header, 26, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 14, 0.5, 0),
-		Parent = header,
 	})
-	window.LogoImage = logoImage
 	local textX = hasLogo and 48 or 16
 	window.TitleLabel = Text({
 		Name = "Title",
@@ -6235,6 +6293,31 @@ function Library:CreateWindow(options)
 	return window
 end
 
+--// Logo ---------------------------------------------------------------------------------
+
+-- Icon (Molto, accent tinted) > Logo image / URL > built-in drawn logo. Logo = false hides it.
+function Window:_CreateLogo(parent, size, props)
+	local options = self.Options
+	props = props or {}
+	props.Parent = parent
+	if options.Icon then
+		local _, found = Icons.Create(options.Icon, size, "Accent", props)
+		return found
+	end
+	if options.Logo == false then
+		return false
+	end
+	local image = options.Logo or Library.Logo
+	if image then
+		local _, found = Icons.Create(image, size, "Text", props)
+		if found then
+			return true
+		end
+	end
+	Logo.Create(size, "Text", props)
+	return true
+end
+
 --// Profile footer -------------------------------------------------------------------
 
 function Window:_BuildProfile(sidebar, user)
@@ -6402,7 +6485,8 @@ function Window:SetVisible(visible)
 			self._hintShown = true
 			Library:Notify({
 				Title = self.Title,
-				Content = string.format(Style.Strings.ReopenHint, Util.KeyName(self.ToggleKey)),
+				Content = self._mobileButton and Style.Strings.ReopenHintMobile
+					or string.format(Style.Strings.ReopenHint, Util.KeyName(self.ToggleKey)),
 				Duration = 4,
 			})
 		end

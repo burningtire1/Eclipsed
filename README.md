@@ -12,6 +12,7 @@ src/                  source modules (edit these)
   Style.lua           sizes, radii, spacing, animation, icons, strings
   Util.lua            Create(), tweens, drag/input, helpers
   Icons.lua           Molto icon lookup with fallbacks
+  Logo.lua            the Eclipsed logo drawn with frames
   Config.lua          auto save / auto load / named configs
   Classes.lua         shared class tables
   Notifications.lua   toasts
@@ -47,7 +48,7 @@ local Window = Eclipsed:CreateWindow({
 	Title = "Eclipsed",
 	Subtitle = "v1.0",
 	Icon = nil,                           -- Molto icon name (accent tinted); nil uses Logo
-	Logo = nil,                           -- asset id or image URL; defaults to the Eclipsed logo, false = none
+	Logo = nil,                           -- nil = built-in Eclipsed logo (drawn with frames, works on every executor), asset id / image URL, false = none
 	Size = UDim2.fromOffset(720, 480),
 	MinSize = Vector2.new(560, 380),
 	SidebarWidth = 196,
