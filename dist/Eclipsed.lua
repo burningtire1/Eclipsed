@@ -360,7 +360,7 @@ __modules["Elements/Base"] = function()
 	Common element options:
 		Title / Text, Description, Flag, Callback, Tooltip,
 		Visible = false, Locked = true, LockedReason = "...",
-		DependsOn = { "OtherFlag", value } (value may be a table of values or a function),
+		DependsOn = condition (see Base.AddDependency), Condition = function() return bool end,
 		Save = false or SaveTo = "config" | "interface"
 
 	Common element methods:
@@ -448,6 +448,105 @@ function Base.Detached(parent, kind, flag, options)
 	Init(element, kind, flag, options, parent.Window)
 	element.ParentElement = parent
 	return element
+end
+
+--// Conditions ---------------------------------------------------------------
+--[[
+	A condition decides whether an element (or section) is visible. Accepted forms:
+		{ "Flag", value }                 Flags.Flag == value (value defaults to true)
+		{ Flag = "Flag", Value = value }  same thing
+		{ "Flag", { "A", "B" } }          Flags.Flag is any of the listed values
+		{ "Flag", function(v) end }       custom test on one flag
+		function() return bool end        anything; re-checked whenever any flag changes
+		{ cond1, cond2, ... }             every condition must pass (each in any form above)
+]]
+
+local function Watch(target, flag)
+	if flag == nil then
+		if not table.find(Library._globalDepWatchers, target) then
+			table.insert(Library._globalDepWatchers, target)
+		end
+		return
+	end
+	local watchers = Library._depWatchers[flag]
+	if not watchers then
+		watchers = {}
+		Library._depWatchers[flag] = watchers
+	end
+	if not table.find(watchers, target) then
+		table.insert(watchers, target)
+	end
+end
+
+local function IsSingle(condition)
+	return typeof(condition) == "table" and (typeof(condition[1]) == "string" or condition.Flag ~= nil)
+end
+
+-- Adds condition(s) to target._deps and registers the watchers.
+function Base.AddDependency(target, condition, expected)
+	target._deps = target._deps or {}
+	if typeof(condition) == "function" then
+		table.insert(target._deps, { Fn = condition })
+		Watch(target, nil)
+	elseif typeof(condition) == "string" then
+		if expected == nil then
+			expected = true
+		end
+		table.insert(target._deps, { Flag = condition, Value = expected })
+		Watch(target, condition)
+	elseif IsSingle(condition) then
+		local value = condition.Value
+		if value == nil then
+			value = condition[2]
+		end
+		Base.AddDependency(target, condition.Flag or condition[1], value)
+	elseif typeof(condition) == "table" then
+		for _, part in ipairs(condition) do
+			Base.AddDependency(target, part)
+		end
+	end
+end
+
+-- True when every condition passes.
+function Base.EvaluateDeps(deps)
+	for _, dependency in ipairs(deps or {}) do
+		local pass
+		if dependency.Fn then
+			local ok, result = pcall(dependency.Fn)
+			pass = ok and result and true or false
+		else
+			local value = Library.Flags[dependency.Flag]
+			local expected = dependency.Value
+			if typeof(expected) == "function" then
+				local ok, result = pcall(expected, value)
+				pass = ok and result == true
+			elseif typeof(expected) == "table" then
+				pass = table.find(expected, value) ~= nil
+			else
+				pass = value == expected
+			end
+		end
+		if not pass then
+			return false
+		end
+	end
+	return true
+end
+
+-- Reads DependsOn / Condition from an options table.
+function Base.ApplyConditions(target, options)
+	local added = false
+	if options.DependsOn ~= nil then
+		Base.AddDependency(target, options.DependsOn)
+		added = true
+	end
+	if typeof(options.Condition) == "function" then
+		Base.AddDependency(target, options.Condition)
+		added = true
+	end
+	if added then
+		target:_CheckDeps()
+	end
 end
 
 --// Building blocks ----------------------------------------------------------
@@ -561,17 +660,7 @@ function Element:_Finish()
 	if options.Locked or options.Disabled then
 		self:SetLocked(true, options.LockedReason)
 	end
-	local dependency = options.DependsOn
-	if typeof(dependency) == "table" then
-		local value = dependency.Value
-		if value == nil then
-			value = dependency[2]
-		end
-		if value == nil then
-			value = true
-		end
-		self:DependsOn(dependency.Flag or dependency[1], value)
-	end
+	Base.ApplyConditions(self, options)
 	self:_UpdateVisibility()
 	return self
 end
@@ -674,45 +763,45 @@ function Element:SetLocked(locked, reason)
 	return self
 end
 
-function Element:DependsOn(flag, expected)
-	if flag == nil then
+-- element:DependsOn("Flag", value) / DependsOn(function() ... end) / DependsOn({ cond, cond })
+function Element:DependsOn(condition, expected)
+	if condition == nil then
 		return self
 	end
-	if expected == nil then
-		expected = true
+	Base.AddDependency(self, condition, expected)
+	self:_CheckDeps()
+	return self
+end
+
+-- Replaces every condition with a single function (or nil to clear).
+function Element:SetCondition(fn)
+	self._deps = {}
+	if fn then
+		Base.AddDependency(self, fn)
 	end
-	self._deps = self._deps or {}
-	table.insert(self._deps, { Flag = flag, Value = expected })
-	local watchers = Library._depWatchers[flag]
-	if not watchers then
-		watchers = {}
-		Library._depWatchers[flag] = watchers
-	end
-	table.insert(watchers, self)
 	self:_CheckDeps()
 	return self
 end
 
 function Element:_CheckDeps()
-	local pass = true
-	for _, dependency in ipairs(self._deps or {}) do
-		local value = Library.Flags[dependency.Flag]
-		local expected = dependency.Value
-		local ok
-		if typeof(expected) == "function" then
-			ok = expected(value) == true
-		elseif typeof(expected) == "table" then
-			ok = table.find(expected, value) ~= nil
-		else
-			ok = value == expected
-		end
-		if not ok then
-			pass = false
-			break
+	self._depHidden = not Base.EvaluateDeps(self._deps)
+	self:_UpdateVisibility()
+end
+
+-- Re-checks every condition (call after changing state your functions read that isn't a flag).
+function Base.RefreshConditions()
+	for _, watchers in pairs(Library._depWatchers) do
+		for _, target in ipairs(watchers) do
+			if not target._destroyed then
+				target:_CheckDeps()
+			end
 		end
 	end
-	self._depHidden = not pass
-	self:_UpdateVisibility()
+	for _, target in ipairs(Library._globalDepWatchers) do
+		if not target._destroyed then
+			target:_CheckDeps()
+		end
+	end
 end
 
 function Element:Destroy()
@@ -729,6 +818,10 @@ function Element:Destroy()
 		if index then
 			table.remove(self.Container.Elements, index)
 		end
+	end
+	local globalIndex = table.find(Library._globalDepWatchers, self)
+	if globalIndex then
+		table.remove(Library._globalDepWatchers, globalIndex)
 	end
 	local keybindIndex = table.find(Library._keybinds, self)
 	if keybindIndex then
@@ -2738,6 +2831,148 @@ local Base = require("Elements/Base")
 local Create, Tween = Util.Create, Util.Tween
 local Mixin = Base.Mixin
 
+-- The checkbox / switch visual shared by toggles and section header toggles.
+-- Returns { Frame, Render(on, hovering, instant) }.
+function Base.ToggleControl(style, props)
+	local frame, check, checkIsImage, knob
+	if style == "Checkbox" then
+		frame = Create("Frame", {
+			Name = "Checkbox",
+			Size = UDim2.fromOffset(16, 16),
+			Theme = { BackgroundColor3 = "Element" },
+		}, { Util.Corner("Small"), Util.Stroke("Border") })
+		check, checkIsImage = Icons.Create(Style.Icons.Check, 12, "AccentText", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Parent = frame,
+		})
+		if not checkIsImage then
+			check:Destroy()
+			check = Create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(8, 8),
+				Theme = { BackgroundColor3 = "AccentText" },
+				Parent = frame,
+			}, { Util.Corner(2) })
+		end
+	else
+		frame = Create("Frame", {
+			Name = "Switch",
+			Size = UDim2.fromOffset(34, 18),
+			Theme = { BackgroundColor3 = "Element" },
+		}, { Util.Round(), Util.Stroke("Border") })
+		knob = Create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 3, 0.5, 0),
+			Size = UDim2.fromOffset(12, 12),
+			Theme = { BackgroundColor3 = "SubText" },
+			Parent = frame,
+		}, { Util.Round() })
+	end
+	local parent
+	for key, value in pairs(props or {}) do
+		if key == "Parent" then
+			parent = value
+		else
+			frame[key] = value
+		end
+	end
+	frame.Parent = parent
+	local stroke = frame:FindFirstChildOfClass("UIStroke")
+
+	local function Render(on, hovering, instant)
+		local duration = instant and 0 or 0.15
+		Theme.Set(frame, "BackgroundColor3", on and "Accent" or "Element", duration)
+		Theme.Set(stroke, "Color", on and "Accent" or (hovering and "SubText" or "Border"), duration)
+		if knob then
+			Theme.Set(knob, "BackgroundColor3", on and "AccentText" or "SubText", duration)
+			Tween(knob, { Position = on and UDim2.new(1, -15, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, duration)
+		elseif checkIsImage then
+			Tween(check, { ImageTransparency = on and 0 or 1 }, duration)
+		else
+			Tween(check, { BackgroundTransparency = on and 0 or 1 }, duration)
+		end
+	end
+
+	return { Frame = frame, Render = Render }
+end
+
+-- Toggle in a section header:
+--   Tab:AddSection({ Title = "Play", Toggle = { Flag = "Play", Default = false, Style = "Switch" | "Checkbox",
+--                                               HideContent = false, Callback = function(v) end } })
+-- Behaves like a normal toggle element (flag, saving, Get/Set/OnChanged, DependsOn targets it).
+function Base.HeaderToggle(section, parent, options, position)
+	local element = Base.Detached(section, "Toggle", options.Flag, options)
+	element.Title = options.Title or section.Title
+	element.Value = options.Default == true
+	element.Section = section
+
+	local style = options.Style or "Switch"
+	local button = Create("TextButton", {
+		Name = "HeaderToggle",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = position,
+		Size = style == "Switch" and UDim2.fromOffset(34, 18) or UDim2.fromOffset(16, 16),
+		Parent = parent,
+	})
+	local control = Base.ToggleControl(style, { Size = UDim2.fromScale(1, 1), Parent = button })
+	element.Root = button
+	local hovering = false
+
+	local function Render(instant)
+		control.Render(element.Value, hovering, instant)
+		-- HideContent = true: the section body only shows while the toggle is on
+		if options.HideContent and section.Content then
+			section._toggleHidden = not element.Value
+			section.Content.Visible = element.Value and not section.Collapsed
+		end
+	end
+
+	button.MouseEnter:Connect(function()
+		hovering = true
+		Render()
+	end)
+	button.MouseLeave:Connect(function()
+		hovering = false
+		Render()
+	end)
+	button.MouseButton1Click:Connect(function()
+		if not element.Locked then
+			element:Set(not element.Value)
+		end
+	end)
+
+	function element:Get()
+		return self.Value
+	end
+
+	function element:Set(value, silent)
+		self.Value = value == true
+		Render()
+		self:_Emit(self.Value, silent)
+		return self
+	end
+
+	function element:Toggle()
+		return self:Set(not self.Value)
+	end
+
+	function element:Serialize()
+		return self.Value
+	end
+
+	function element:Deserialize(value)
+		if typeof(value) == "boolean" then
+			self:Set(value)
+		end
+	end
+
+	Render(true)
+	return element:_Finish()
+end
+
 function Mixin:AddToggle(a, b)
 	local flag, options = Base.ParseArgs(a, b)
 	local element = Base.New(self, "Toggle", flag, options)
@@ -2749,69 +2984,16 @@ function Mixin:AddToggle(a, b)
 	element._children = {}
 
 	local row, addons = Base.Row(element, style == "Checkbox" and 26 or 0)
-	local box, check, checkIsImage, switch, knob
-
+	local control
 	if style == "Checkbox" then
-		box = Create("Frame", {
-			Name = "Checkbox",
-			Position = UDim2.fromOffset(0, 1),
-			Size = UDim2.fromOffset(16, 16),
-			Theme = { BackgroundColor3 = "Element" },
-			Parent = row,
-		}, { Util.Corner("Small"), Util.Stroke("Border") })
-		local found
-		check, found = Icons.Create(Style.Icons.Check, 12, "AccentText", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Parent = box,
-		})
-		checkIsImage = found
-		if not found then
-			check:Destroy()
-			check = Create("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(8, 8),
-				Theme = { BackgroundColor3 = "AccentText" },
-				Parent = box,
-			}, { Util.Corner(2) })
-		end
+		control = Base.ToggleControl("Checkbox", { Position = UDim2.fromOffset(0, 1), Parent = row })
 	else
-		switch = Create("Frame", {
-			Name = "Switch",
-			Size = UDim2.fromOffset(34, 18),
-			LayoutOrder = 100,
-			Theme = { BackgroundColor3 = "Element" },
-			Parent = addons,
-		}, { Util.Round(), Util.Stroke("Border") })
-		knob = Create("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 3, 0.5, 0),
-			Size = UDim2.fromOffset(12, 12),
-			Theme = { BackgroundColor3 = "SubText" },
-			Parent = switch,
-		}, { Util.Round() })
+		control = Base.ToggleControl("Switch", { LayoutOrder = 100, Parent = addons })
 	end
-
-	local target = box or switch
-	local stroke = target:FindFirstChildOfClass("UIStroke")
 	local hovering = false
 
 	local function Render(instant)
-		local duration = instant and 0 or 0.15
-		local on = element.Value
-		Theme.Set(target, "BackgroundColor3", on and "Accent" or "Element", duration)
-		Theme.Set(stroke, "Color", on and "Accent" or (hovering and "SubText" or "Border"), duration)
-		if box then
-			if checkIsImage then
-				Tween(check, { ImageTransparency = on and 0 or 1 }, duration)
-			else
-				Tween(check, { BackgroundTransparency = on and 0 or 1 }, duration)
-			end
-		else
-			Theme.Set(knob, "BackgroundColor3", on and "AccentText" or "SubText", duration)
-			Tween(knob, { Position = on and UDim2.new(1, -15, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, duration)
-		end
+		control.Render(element.Value, hovering, instant)
 	end
 
 	row.MouseEnter:Connect(function()
@@ -3070,7 +3252,8 @@ local Library = {
 	-- Internal
 	_connections = {},
 	_keybinds = {},
-	_depWatchers = {},
+	_depWatchers = {}, -- [flag] = { element/section, ... }
+	_globalDepWatchers = {}, -- function conditions, re-checked on every flag change
 	_onUnload = {},
 	_listening = nil,
 	_inited = false,
@@ -3101,12 +3284,16 @@ end
 
 function Library:_UpdateDependents(flag)
 	local watchers = self._depWatchers[flag]
-	if not watchers then
-		return
+	if watchers then
+		for _, target in ipairs(watchers) do
+			if not target._destroyed then
+				target:_CheckDeps()
+			end
+		end
 	end
-	for _, element in ipairs(watchers) do
-		if not element._destroyed then
-			element:_CheckDeps()
+	for _, target in ipairs(self._globalDepWatchers) do
+		if not target._destroyed then
+			target:_CheckDeps()
 		end
 	end
 end
@@ -3331,6 +3518,11 @@ end
 
 function Library:SetThemeColor(key, color)
 	Theme.SetColor(key, color)
+end
+
+-- Re-checks every DependsOn / Condition (for function conditions that read non-flag state).
+function Library:RefreshConditions()
+	require("Elements/Base").RefreshConditions()
 end
 
 function Library:GetFPS()
@@ -5390,7 +5582,10 @@ __modules["Window/Tab"] = function()
 		Side = "Left" | "Right",                       -- default: whichever column has fewer sections
 		Collapsible = true,
 		Collapsed = false,
+		Toggle = { Flag = "Play", Default = false, Style = "Switch", HideContent = false, Callback = fn },
+		DependsOn = { "Flag", value } | function() return bool end | { cond, cond },
 	})
+	Section.Toggle -> the header toggle element (Get / Set / OnChanged), when Toggle was given
 
 	Tab:Select(), Tab:SetTitle(t), Tab:SetBadge(n | nil)
 	Section:SetTitle(t), Section:SetCollapsed(bool), Section:SetVisible(bool)
@@ -5402,6 +5597,7 @@ local Style = require("Style")
 local Util = require("Util")
 local Icons = require("Icons")
 local Classes = require("Classes")
+local Base = require("Elements/Base")
 
 local Create, Text, Tween = Util.Create, Util.Text, Util.Tween
 local Window, Category, Tab, Section = Classes.Window, Classes.Category, Classes.Tab, Classes.Section
@@ -5809,6 +6005,15 @@ function Tab:AddSection(options)
 	}, { Util.List("Vertical", Style.ElementSpacing), Util.Padding(2, Style.SectionPadding, Style.SectionPadding, Style.SectionPadding) })
 	section.Card = card
 
+	-- Optional toggle in the header, left of the chevron.
+	if typeof(options.Toggle) == "table" then
+		local right = pad + (section.Chevron.Visible and 24 or 0)
+		local toggleWidth = (options.Toggle.Style == "Checkbox") and 16 or 34
+		section.TitleLabel.Size = UDim2.new(1, -titleX - right - toggleWidth - 8, 1, 0)
+		section.Toggle = Base.HeaderToggle(section, header, options.Toggle, UDim2.new(1, -right, 0.5, 0))
+	end
+	Base.ApplyConditions(section, options)
+
 	header.MouseButton1Click:Connect(function()
 		if options.Collapsible ~= false then
 			section:SetCollapsed(not section.Collapsed)
@@ -5836,7 +6041,7 @@ end
 
 function Section:SetCollapsed(collapsed)
 	self.Collapsed = collapsed == true
-	self.Content.Visible = not self.Collapsed
+	self.Content.Visible = not self.Collapsed and not self._toggleHidden
 	Tween(self.Chevron, { Rotation = self.Collapsed and -90 or 0 }, 0.15)
 	return self
 end
@@ -5847,10 +6052,35 @@ function Section:SetTitle(text)
 	return self
 end
 
+function Section:_UpdateVisibility()
+	self.Card.Visible = self._visible and not self._depHidden and not self._searchHidden
+end
+
 function Section:SetVisible(visible)
 	self._visible = visible ~= false
-	self.Card.Visible = self._visible
+	self:_UpdateVisibility()
 	return self
+end
+
+-- Same condition forms as elements: ("Flag", value), function, or a list of conditions.
+function Section:DependsOn(condition, expected)
+	Base.AddDependency(self, condition, expected)
+	self:_CheckDeps()
+	return self
+end
+
+function Section:SetCondition(fn)
+	self._deps = {}
+	if fn then
+		Base.AddDependency(self, fn)
+	end
+	self:_CheckDeps()
+	return self
+end
+
+function Section:_CheckDeps()
+	self._depHidden = not Base.EvaluateDeps(self._deps)
+	self:_UpdateVisibility()
 end
 
 function Section:Clear()
@@ -6554,8 +6784,9 @@ function Window:_Search(query)
 					hits = hits + 1
 				end
 			end
-			local show = section._visible ~= false and (not active or hits > 0)
-			section.Card.Visible = show
+			section._searchHidden = active and hits == 0
+			section:_UpdateVisibility()
+			local show = section.Card.Visible
 			if show then
 				tabHits = tabHits + hits
 			end

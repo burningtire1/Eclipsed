@@ -6,7 +6,7 @@
 	Common element options:
 		Title / Text, Description, Flag, Callback, Tooltip,
 		Visible = false, Locked = true, LockedReason = "...",
-		DependsOn = { "OtherFlag", value } (value may be a table of values or a function),
+		DependsOn = condition (see Base.AddDependency), Condition = function() return bool end,
 		Save = false or SaveTo = "config" | "interface"
 
 	Common element methods:
@@ -94,6 +94,105 @@ function Base.Detached(parent, kind, flag, options)
 	Init(element, kind, flag, options, parent.Window)
 	element.ParentElement = parent
 	return element
+end
+
+--// Conditions ---------------------------------------------------------------
+--[[
+	A condition decides whether an element (or section) is visible. Accepted forms:
+		{ "Flag", value }                 Flags.Flag == value (value defaults to true)
+		{ Flag = "Flag", Value = value }  same thing
+		{ "Flag", { "A", "B" } }          Flags.Flag is any of the listed values
+		{ "Flag", function(v) end }       custom test on one flag
+		function() return bool end        anything; re-checked whenever any flag changes
+		{ cond1, cond2, ... }             every condition must pass (each in any form above)
+]]
+
+local function Watch(target, flag)
+	if flag == nil then
+		if not table.find(Library._globalDepWatchers, target) then
+			table.insert(Library._globalDepWatchers, target)
+		end
+		return
+	end
+	local watchers = Library._depWatchers[flag]
+	if not watchers then
+		watchers = {}
+		Library._depWatchers[flag] = watchers
+	end
+	if not table.find(watchers, target) then
+		table.insert(watchers, target)
+	end
+end
+
+local function IsSingle(condition)
+	return typeof(condition) == "table" and (typeof(condition[1]) == "string" or condition.Flag ~= nil)
+end
+
+-- Adds condition(s) to target._deps and registers the watchers.
+function Base.AddDependency(target, condition, expected)
+	target._deps = target._deps or {}
+	if typeof(condition) == "function" then
+		table.insert(target._deps, { Fn = condition })
+		Watch(target, nil)
+	elseif typeof(condition) == "string" then
+		if expected == nil then
+			expected = true
+		end
+		table.insert(target._deps, { Flag = condition, Value = expected })
+		Watch(target, condition)
+	elseif IsSingle(condition) then
+		local value = condition.Value
+		if value == nil then
+			value = condition[2]
+		end
+		Base.AddDependency(target, condition.Flag or condition[1], value)
+	elseif typeof(condition) == "table" then
+		for _, part in ipairs(condition) do
+			Base.AddDependency(target, part)
+		end
+	end
+end
+
+-- True when every condition passes.
+function Base.EvaluateDeps(deps)
+	for _, dependency in ipairs(deps or {}) do
+		local pass
+		if dependency.Fn then
+			local ok, result = pcall(dependency.Fn)
+			pass = ok and result and true or false
+		else
+			local value = Library.Flags[dependency.Flag]
+			local expected = dependency.Value
+			if typeof(expected) == "function" then
+				local ok, result = pcall(expected, value)
+				pass = ok and result == true
+			elseif typeof(expected) == "table" then
+				pass = table.find(expected, value) ~= nil
+			else
+				pass = value == expected
+			end
+		end
+		if not pass then
+			return false
+		end
+	end
+	return true
+end
+
+-- Reads DependsOn / Condition from an options table.
+function Base.ApplyConditions(target, options)
+	local added = false
+	if options.DependsOn ~= nil then
+		Base.AddDependency(target, options.DependsOn)
+		added = true
+	end
+	if typeof(options.Condition) == "function" then
+		Base.AddDependency(target, options.Condition)
+		added = true
+	end
+	if added then
+		target:_CheckDeps()
+	end
 end
 
 --// Building blocks ----------------------------------------------------------
@@ -207,17 +306,7 @@ function Element:_Finish()
 	if options.Locked or options.Disabled then
 		self:SetLocked(true, options.LockedReason)
 	end
-	local dependency = options.DependsOn
-	if typeof(dependency) == "table" then
-		local value = dependency.Value
-		if value == nil then
-			value = dependency[2]
-		end
-		if value == nil then
-			value = true
-		end
-		self:DependsOn(dependency.Flag or dependency[1], value)
-	end
+	Base.ApplyConditions(self, options)
 	self:_UpdateVisibility()
 	return self
 end
@@ -320,45 +409,45 @@ function Element:SetLocked(locked, reason)
 	return self
 end
 
-function Element:DependsOn(flag, expected)
-	if flag == nil then
+-- element:DependsOn("Flag", value) / DependsOn(function() ... end) / DependsOn({ cond, cond })
+function Element:DependsOn(condition, expected)
+	if condition == nil then
 		return self
 	end
-	if expected == nil then
-		expected = true
+	Base.AddDependency(self, condition, expected)
+	self:_CheckDeps()
+	return self
+end
+
+-- Replaces every condition with a single function (or nil to clear).
+function Element:SetCondition(fn)
+	self._deps = {}
+	if fn then
+		Base.AddDependency(self, fn)
 	end
-	self._deps = self._deps or {}
-	table.insert(self._deps, { Flag = flag, Value = expected })
-	local watchers = Library._depWatchers[flag]
-	if not watchers then
-		watchers = {}
-		Library._depWatchers[flag] = watchers
-	end
-	table.insert(watchers, self)
 	self:_CheckDeps()
 	return self
 end
 
 function Element:_CheckDeps()
-	local pass = true
-	for _, dependency in ipairs(self._deps or {}) do
-		local value = Library.Flags[dependency.Flag]
-		local expected = dependency.Value
-		local ok
-		if typeof(expected) == "function" then
-			ok = expected(value) == true
-		elseif typeof(expected) == "table" then
-			ok = table.find(expected, value) ~= nil
-		else
-			ok = value == expected
-		end
-		if not ok then
-			pass = false
-			break
+	self._depHidden = not Base.EvaluateDeps(self._deps)
+	self:_UpdateVisibility()
+end
+
+-- Re-checks every condition (call after changing state your functions read that isn't a flag).
+function Base.RefreshConditions()
+	for _, watchers in pairs(Library._depWatchers) do
+		for _, target in ipairs(watchers) do
+			if not target._destroyed then
+				target:_CheckDeps()
+			end
 		end
 	end
-	self._depHidden = not pass
-	self:_UpdateVisibility()
+	for _, target in ipairs(Library._globalDepWatchers) do
+		if not target._destroyed then
+			target:_CheckDeps()
+		end
+	end
 end
 
 function Element:Destroy()
@@ -375,6 +464,10 @@ function Element:Destroy()
 		if index then
 			table.remove(self.Container.Elements, index)
 		end
+	end
+	local globalIndex = table.find(Library._globalDepWatchers, self)
+	if globalIndex then
+		table.remove(Library._globalDepWatchers, globalIndex)
 	end
 	local keybindIndex = table.find(Library._keybinds, self)
 	if keybindIndex then

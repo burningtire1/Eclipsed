@@ -18,7 +18,7 @@ Window -> Panel -> Element (a floating card holding the same elements as a secti
 - `Eclipsed:CreateWindow(opts)` returns a Window.
 - `Window:AddCategory("Name")` returns a Category. `Category:AddTab({ Title, Icon })` returns a Tab.
 - `Window:AddTab({ Title, Icon })` returns a Tab with no category.
-- `Tab:AddSection({ Title, Icon, Side = "Left" | "Right" })` returns a Section.
+- `Tab:AddSection({ Title, Icon, Side = "Left" | "Right", Toggle = { Flag, Default, Style, HideContent, Callback }, DependsOn = condition })` returns a Section. With `Toggle`, the header gets its own saved toggle; `Section.Toggle` is that element.
 - Elements are added to Sections or Panels only, never directly to a Tab or Window.
 
 ## Rules
@@ -47,8 +47,15 @@ ConfigFolder (string), SaveConfig (bool), AutoSave (bool), AutoLoad (bool), Icon
 
 ## Element signatures
 
-Options every element accepts: Title, Description, Callback, Tooltip, Visible, Locked, LockedReason, DependsOn = { "OtherFlag", value }, Save = false, SaveTo = "config" | "interface", Risky.
-Methods every element has: Get(), Set(v, silent), OnChanged(fn), SetTitle(t), SetDescription(t), SetVisible(b), SetLocked(b, reason), DependsOn(flag, value), Destroy().
+Options every element accepts: Title, Description, Callback, Tooltip, Visible, Locked, LockedReason, DependsOn = condition, Condition = function() return bool end, Save = false, SaveTo = "config" | "interface", Risky.
+Methods every element has (display elements like AddDivider included): Get(), Set(v, silent), OnChanged(fn), SetTitle(t), SetDescription(t), SetVisible(b), SetLocked(b, reason), DependsOn(condition), SetCondition(fn), Destroy().
+
+Condition forms (for elements and sections):
+- { "Flag", value } -> Flags.Flag == value (value defaults to true)
+- { "Flag", { "A", "B" } } -> Flags.Flag is any listed value
+- { "Flag", function(v) return bool end }
+- function() return bool end -> re-checked on every flag change (use for "A and not B")
+- { cond1, cond2, ... } -> all must pass
 
 ```lua
 -- Toggle: Callback(bool)
@@ -163,5 +170,7 @@ Eclipsed:Notify({ Title = "My Hub", Content = "Loaded.", Type = "Success" })
 - Expecting a Callback NOT to run on start. If a value was saved, it is applied on creation and the Callback fires.
 - Using `Default` to force a value every run. A saved value overrides `Default`. Use `Save = false` when a value must not persist.
 - Calling `SetStyle` after `CreateWindow` and expecting sizes to change. Only theme colours update live.
+- Adding an "Enabled" toggle as the first row of a section. Use `AddSection({ Toggle = { Flag = "X" } })` for a header toggle.
+- Writing visibility logic by hand with `:SetVisible` inside callbacks. Use `DependsOn = { {"A", true}, {"B", false} }` or `Condition = function() ... end`.
 - Inventing elements that don't exist (there is no AddColorWheel, AddSearchBar or AddCheckbox; a checkbox is AddToggle with Style = "Checkbox").
 - Using icon names with prefixes like "lucide:house". Use "house".

@@ -21,7 +21,8 @@ local Library = {
 	-- Internal
 	_connections = {},
 	_keybinds = {},
-	_depWatchers = {},
+	_depWatchers = {}, -- [flag] = { element/section, ... }
+	_globalDepWatchers = {}, -- function conditions, re-checked on every flag change
 	_onUnload = {},
 	_listening = nil,
 	_inited = false,
@@ -52,12 +53,16 @@ end
 
 function Library:_UpdateDependents(flag)
 	local watchers = self._depWatchers[flag]
-	if not watchers then
-		return
+	if watchers then
+		for _, target in ipairs(watchers) do
+			if not target._destroyed then
+				target:_CheckDeps()
+			end
+		end
 	end
-	for _, element in ipairs(watchers) do
-		if not element._destroyed then
-			element:_CheckDeps()
+	for _, target in ipairs(self._globalDepWatchers) do
+		if not target._destroyed then
+			target:_CheckDeps()
 		end
 	end
 end

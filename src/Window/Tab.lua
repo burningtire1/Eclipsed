@@ -11,7 +11,10 @@
 		Side = "Left" | "Right",                       -- default: whichever column has fewer sections
 		Collapsible = true,
 		Collapsed = false,
+		Toggle = { Flag = "Play", Default = false, Style = "Switch", HideContent = false, Callback = fn },
+		DependsOn = { "Flag", value } | function() return bool end | { cond, cond },
 	})
+	Section.Toggle -> the header toggle element (Get / Set / OnChanged), when Toggle was given
 
 	Tab:Select(), Tab:SetTitle(t), Tab:SetBadge(n | nil)
 	Section:SetTitle(t), Section:SetCollapsed(bool), Section:SetVisible(bool)
@@ -23,6 +26,7 @@ local Style = require("Style")
 local Util = require("Util")
 local Icons = require("Icons")
 local Classes = require("Classes")
+local Base = require("Elements/Base")
 
 local Create, Text, Tween = Util.Create, Util.Text, Util.Tween
 local Window, Category, Tab, Section = Classes.Window, Classes.Category, Classes.Tab, Classes.Section
@@ -430,6 +434,15 @@ function Tab:AddSection(options)
 	}, { Util.List("Vertical", Style.ElementSpacing), Util.Padding(2, Style.SectionPadding, Style.SectionPadding, Style.SectionPadding) })
 	section.Card = card
 
+	-- Optional toggle in the header, left of the chevron.
+	if typeof(options.Toggle) == "table" then
+		local right = pad + (section.Chevron.Visible and 24 or 0)
+		local toggleWidth = (options.Toggle.Style == "Checkbox") and 16 or 34
+		section.TitleLabel.Size = UDim2.new(1, -titleX - right - toggleWidth - 8, 1, 0)
+		section.Toggle = Base.HeaderToggle(section, header, options.Toggle, UDim2.new(1, -right, 0.5, 0))
+	end
+	Base.ApplyConditions(section, options)
+
 	header.MouseButton1Click:Connect(function()
 		if options.Collapsible ~= false then
 			section:SetCollapsed(not section.Collapsed)
@@ -457,7 +470,7 @@ end
 
 function Section:SetCollapsed(collapsed)
 	self.Collapsed = collapsed == true
-	self.Content.Visible = not self.Collapsed
+	self.Content.Visible = not self.Collapsed and not self._toggleHidden
 	Tween(self.Chevron, { Rotation = self.Collapsed and -90 or 0 }, 0.15)
 	return self
 end
@@ -468,10 +481,35 @@ function Section:SetTitle(text)
 	return self
 end
 
+function Section:_UpdateVisibility()
+	self.Card.Visible = self._visible and not self._depHidden and not self._searchHidden
+end
+
 function Section:SetVisible(visible)
 	self._visible = visible ~= false
-	self.Card.Visible = self._visible
+	self:_UpdateVisibility()
 	return self
+end
+
+-- Same condition forms as elements: ("Flag", value), function, or a list of conditions.
+function Section:DependsOn(condition, expected)
+	Base.AddDependency(self, condition, expected)
+	self:_CheckDeps()
+	return self
+end
+
+function Section:SetCondition(fn)
+	self._deps = {}
+	if fn then
+		Base.AddDependency(self, fn)
+	end
+	self:_CheckDeps()
+	return self
+end
+
+function Section:_CheckDeps()
+	self._depHidden = not Base.EvaluateDeps(self._deps)
+	self:_UpdateVisibility()
 end
 
 function Section:Clear()

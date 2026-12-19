@@ -143,6 +143,11 @@ function Library:SetThemeColor(key, color)
 	Theme.SetColor(key, color)
 end
 
+-- Re-checks every DependsOn / Condition (for function conditions that read non-flag state).
+function Library:RefreshConditions()
+	require("Elements/Base").RefreshConditions()
+end
+
 function Library:GetFPS()
 	return self.FPS
 end

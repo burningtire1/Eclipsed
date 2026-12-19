@@ -685,8 +685,9 @@ function Window:_Search(query)
 					hits = hits + 1
 				end
 			end
-			local show = section._visible ~= false and (not active or hits > 0)
-			section.Card.Visible = show
+			section._searchHidden = active and hits == 0
+			section:_UpdateVisibility()
+			local show = section.Card.Visible
 			if show then
 				tabHits = tabHits + hits
 			end

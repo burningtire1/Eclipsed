@@ -169,11 +169,29 @@ Target:AddButtonRow({
 	{ Title = "Spectate", Callback = function() end },
 })
 
-local Esp = Visuals:AddSection({ Title = "ESP", Icon = "scan-eye", Side = "Left" })
-Esp:AddToggle("EspBoxes", { Title = "Boxes" }):AddColorPicker({ Default = Color3.fromRGB(167, 139, 250) })
-Esp:AddToggle("EspNames", { Title = "Names" }):AddColorPicker({ Default = Color3.new(1, 1, 1) })
-Esp:AddToggle("EspHealth", { Title = "Health Bar" })
-Esp:AddColorPicker("EspFill", { Title = "Fill Color", Default = Color3.fromRGB(244, 63, 94), Transparency = 0.5 })
+-- Section with a toggle in its header; everything inside depends on it
+local Esp = Visuals:AddSection({
+	Title = "ESP",
+	Icon = "scan-eye",
+	Side = "Left",
+	Toggle = { Flag = "EspEnabled", Default = false, Callback = function(on)
+		print("ESP:", on)
+	end },
+})
+Esp:AddToggle("EspBoxes", { Title = "Boxes", DependsOn = { "EspEnabled", true } }):AddColorPicker({ Default = Color3.fromRGB(167, 139, 250) })
+Esp:AddToggle("EspNames", { Title = "Names", DependsOn = { "EspEnabled", true } }):AddColorPicker({ Default = Color3.new(1, 1, 1) })
+Esp:AddToggle("EspFill", { Title = "Fill", DependsOn = { "EspEnabled", true } })
+Esp:AddToggle("EspFillRGB", { Title = "Rainbow Fill", DependsOn = { { "EspEnabled", true }, { "EspFill", true } } })
+Esp:AddDivider({ Text = "Fill", DependsOn = { { "EspEnabled", true }, { "EspFill", true } } })
+-- compound condition as a function: fill on and rainbow off
+Esp:AddColorPicker("EspFillColor", {
+	Title = "Fill Color",
+	Default = Color3.fromRGB(244, 63, 94),
+	Transparency = 0.5,
+	Condition = function()
+		return Eclipsed.Flags.EspEnabled and Eclipsed.Flags.EspFill and not Eclipsed.Flags.EspFillRGB
+	end,
+})
 
 local World = Visuals:AddSection({ Title = "World", Icon = "sun", Side = "Right" })
 World:AddSlider("ClockTime", { Title = "Time of Day", Min = 0, Max = 24, Increment = 0.5, Default = 14 })

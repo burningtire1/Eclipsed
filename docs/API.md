@@ -149,8 +149,30 @@ local Section = Home:AddSection({ Title = "Profile", Icon = "user", Side = "Left
 | `Side` | auto | `"Left"` or `"Right"`. Defaults to whichever column has fewer sections |
 | `Collapsible` | `true` | Clicking the header collapses it |
 | `Collapsed` | `false` | Starts collapsed |
+| `Toggle` | nil | Puts a toggle in the header (see below) |
+| `DependsOn` / `Condition` | nil | Hides the whole section unless the [condition](#conditions) passes |
 
-**Section methods:** every element constructor, plus `SetTitle(text)`, `SetCollapsed(bool)`, `SetVisible(bool)` and `Clear()` (destroys all its elements).
+**Section methods:** every element constructor, plus `SetTitle(text)`, `SetCollapsed(bool)`, `SetVisible(bool)`, `DependsOn(condition)`, `SetCondition(fn)` and `Clear()` (destroys all its elements).
+
+### Section header toggle
+
+```lua
+local Play = Tab:AddSection({
+	Title = "Play",
+	Icon = "play",
+	Toggle = {
+		Flag = "Play",                   -- saved like any toggle
+		Default = false,
+		Style = "Switch",                -- or "Checkbox"
+		HideContent = false,             -- true: the section body only shows while it's on
+		Callback = function(enabled) end,
+	},
+})
+Play.Toggle:Set(true)                    -- Play.Toggle is a normal toggle element
+Play:AddToggle("Play_Highlight", { Title = "Highlight", DependsOn = { "Play", true } })
+```
+
+The header toggle has its own flag, so other elements can depend on it. Clicking the toggle doesn't collapse the section.
 
 ---
 
@@ -174,7 +196,8 @@ Section:AddToggle({ Flag = "MyFlag", Title = "Thing" })
 | `Visible` | `false` to start hidden |
 | `Locked` | `true` to start locked (greyed out, not clickable) |
 | `LockedReason` | Text on the lock overlay, e.g. `"Premium only"` |
-| `DependsOn` | `{ "OtherFlag", value }`. Only visible while that flag equals `value`. `value` may also be a list (any match) or a function `(v) -> bool`. If `value` is left out, it means `true` |
+| `DependsOn` | Only visible while the [condition](#conditions) passes |
+| `Condition` | A function `() -> bool`; same as passing a function to `DependsOn` |
 | `Save` | `false` to never save this element |
 | `SaveTo` | `"config"` (default): saved per config. `"interface"`: shared by every config |
 | `Risky` | `true` colours the title red |
@@ -189,10 +212,43 @@ Section:AddToggle({ Flag = "MyFlag", Title = "Thing" })
 | `:SetTitle(text)` / `:SetDescription(text)` | Changes the text. `SetDesc` also works |
 | `:SetVisible(bool)` | Shows or hides the element |
 | `:SetLocked(bool, reason)` | Locks or unlocks the element |
-| `:DependsOn(flag, value)` | Adds a visibility condition |
+| `:DependsOn(condition)` | Adds a [condition](#conditions) (all conditions must pass) |
+| `:SetCondition(fn or nil)` | Replaces every condition with one function, or clears them |
 | `:Destroy()` | Removes the element and its flag |
 
 `GetValue` and `SetValue` are aliases for `Get` and `Set`.
+
+These methods work on **every** element, display elements included. For example, a divider can be hidden with `Divider:SetVisible(false)` or `Section:AddDivider({ Text = "Advanced", DependsOn = { "ShowAdvanced", true } })`.
+
+### Conditions
+
+`DependsOn` (on elements and sections) accepts any of these forms:
+
+| Form | Visible when |
+|---|---|
+| `{ "Flag", value }` or `{ Flag = "Flag", Value = value }` | `Flags.Flag == value`. A missing `value` means `true` |
+| `{ "Flag", { "A", "B" } }` | `Flags.Flag` is any listed value |
+| `{ "Flag", function(v) return v > 50 end }` | The function returns true for that flag's value |
+| `function() return ... end` | The function returns true. It is re-checked whenever any flag changes |
+| `{ cond1, cond2, ... }` | Every condition passes (each one in any form above) |
+
+```lua
+-- compound: Highlight is on and RGB mode is off
+Section:AddColorPicker("Play_HighlightColor", {
+	Title = "Highlight Color",
+	DependsOn = { { "Play_Highlight", true }, { "Play_HighlightRGB", false } },
+})
+
+-- same thing as a function
+Section:AddColorPicker("Play_HighlightColor", {
+	Title = "Highlight Color",
+	Condition = function()
+		return Eclipsed.Flags.Play_Highlight and not Eclipsed.Flags.Play_HighlightRGB
+	end,
+})
+```
+
+Function conditions are re-checked when any flag changes. If a function also reads something that isn't a flag, call `Eclipsed:RefreshConditions()` after that changes.
 
 ---
 
@@ -365,9 +421,11 @@ Methods: `SetTitle(text)`, `SetContent(text)`.
 ### Divider and Spacer
 
 ```lua
-Section:AddDivider()            -- a thin line
-Section:AddDivider("Advanced")  -- a line with centred text
-Section:AddSpacer(8)            -- empty space in pixels
+local Divider = Section:AddDivider()            -- a thin line
+Section:AddDivider("Advanced")                  -- a line with centred text
+Section:AddDivider({ Text = "Advanced", DependsOn = { "ShowAdvanced", true } })
+Section:AddSpacer(8)                            -- empty space in pixels
+Divider:SetVisible(false)                       -- like every element
 ```
 
 ### Table
@@ -652,6 +710,7 @@ The default logo is drawn with frames, so it needs no download and works on ever
 | `Eclipsed:SetThemeColor(key, color)` | Changes one theme colour |
 | `Eclipsed:GetFPS()` / `Eclipsed:GetPing()` | Live numbers (the FPS updates while a window exists) |
 | `Eclipsed:OnUnload(fn)` | Runs `fn` when the library unloads |
+| `Eclipsed:RefreshConditions()` | Re-checks every `DependsOn` / `Condition` |
 | `Eclipsed:Unload()` | Saves, then removes everything. Alias: `Destroy` |
 
 Fields: `Version`, `Flags`, `Options`, `Windows`, `Unloaded`, `NotifyOnError` (show error toasts), `Logo`, `Icons`, `Style`, `Theme`, `Util`.
