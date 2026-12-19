@@ -179,6 +179,7 @@ end
 
 -- Re-binds one property (used for state changes) and optionally tweens to it.
 function Theme.Set(object, property, key, tweenTime)
+	Services.Elevate()
 	local entry = Theme._registry[object]
 	if not entry then
 		entry = {}

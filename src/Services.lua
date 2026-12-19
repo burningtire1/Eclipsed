@@ -133,24 +133,57 @@ end
 local Worker = coroutine.create(function(job)
 	while true do
 		local ok, err = pcall(job)
-		if not ok then
-			warn("[Eclipsed] " .. tostring(err))
-		end
-		job = coroutine.yield()
+		job = coroutine.yield(ok, err)
 	end
 end)
 
-function Services.RunPrivileged(job)
+-- Runs job with the executor's identity. Returns ok, err; quiet = don't warn on failure.
+function Services.RunPrivileged(job, quiet)
+	local ok, err
 	if coroutine.status(Worker) == "suspended" then
-		local ok = coroutine.resume(Worker, job)
+		local resumed, jobOk, jobErr = coroutine.resume(Worker, job)
+		if resumed then
+			ok, err = jobOk, jobErr
+		end
+	end
+	if ok == nil then
+		Services.Elevate()
+		ok, err = pcall(job)
+	end
+	if not ok and not quiet then
+		warn("[Eclipsed] " .. tostring(err))
+	end
+	return ok, err
+end
+
+-- Wraps a signal handler (RenderStepped, input, tween events) so it survives being run at
+-- a low thread identity, e.g. on auto-execute before the game has loaded. The handler is
+-- retried in the privileged worker if it fails; an error is warned once, never per frame.
+-- Handlers passed here must not yield.
+function Services.Guard(fn, label)
+	local warned = false
+	return function(...)
+		Services.Elevate()
+		local ok, err = pcall(fn, ...)
 		if ok then
 			return
 		end
-	end
-	Services.Elevate()
-	local ok, err = pcall(job)
-	if not ok then
-		warn("[Eclipsed] " .. tostring(err))
+		-- Only a permission error is retried, so a handler never runs its side effects twice.
+		if not string.find(tostring(err), "capability", 1, true) and not string.find(tostring(err), "cannot access", 1, true) then
+			if not warned then
+				warned = true
+				warn("[Eclipsed] " .. (label and (label .. ": ") or "") .. tostring(err))
+			end
+			return
+		end
+		local args = table.pack(...)
+		ok, err = Services.RunPrivileged(function()
+			fn(table.unpack(args, 1, args.n))
+		end, true)
+		if not ok and not warned then
+			warned = true
+			warn("[Eclipsed] " .. (label and (label .. ": ") or "") .. tostring(err))
+		end
 	end
 end
 

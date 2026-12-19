@@ -29,7 +29,7 @@ local Library = {
 }
 
 function Library:_Connect(signal, fn)
-	local connection = signal:Connect(fn)
+	local connection = signal:Connect(self._guard and self._guard(fn, "Input") or fn)
 	table.insert(self._connections, connection)
 	return connection
 end

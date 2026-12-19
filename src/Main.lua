@@ -34,6 +34,7 @@ require("Settings")
 local UserInputService = Services.UserInputService
 
 Library._elevate = Services.Elevate
+Library._guard = Services.Guard
 Library.Icons = Icons
 Library.Util = Util
 Library.Style = Style

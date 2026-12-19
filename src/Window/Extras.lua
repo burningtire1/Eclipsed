@@ -59,12 +59,12 @@ function Window:_BuildTooltip()
 		Parent = frame,
 	})
 	self._tip = { Frame = frame, Label = label }
-	self:_Track(RunService.RenderStepped:Connect(function()
+	self:_Track(RunService.RenderStepped:Connect(Services.Guard(function()
 		if frame.Visible then
 			local mouse = UserInputService:GetMouseLocation()
 			frame.Position = UDim2.fromOffset(mouse.X + 14, mouse.Y + 10)
 		end
-	end))
+	end, "Tooltip")))
 end
 
 function Window:_AttachTooltip(object, text)
@@ -162,7 +162,7 @@ function Window:_BuildWatermark(option)
 	Util.MakeDraggable(frame, frame)
 
 	local frames, last = 0, os.clock()
-	self:_Track(RunService.RenderStepped:Connect(function()
+	self:_Track(RunService.RenderStepped:Connect(Services.Guard(function()
 		frames = frames + 1
 		local now = os.clock()
 		if now - last >= 0.5 then
@@ -174,7 +174,7 @@ function Window:_BuildWatermark(option)
 				timeLabel.Text = os.date(timeFormat)
 			end
 		end
-	end))
+	end, "Watermark")))
 
 	self._watermark = { Frame = frame, Title = titleLabel }
 end
