@@ -14,13 +14,14 @@ local Theme = {
 	Presets = {},
 	Order = {},
 	Current = {},
-	Name = "Eclipse",
+	Name = "Onyx",
 	Keys = {
 		"Background", "Sidebar", "Section", "Element", "ElementHover", "Border",
 		"Text", "SubText", "Placeholder", "Accent", "AccentText",
 		"Success", "Warning", "Error",
 	},
 	_registry = {}, -- [Instance] = { [property] = themeKey }
+	_tweens = {}, -- [Instance] = { [property] = Tween } running colour tweens
 	_listeners = {},
 }
 
@@ -186,10 +187,29 @@ function Theme.Set(object, property, key, tweenTime)
 	entry[property] = key
 	local color = Theme.Get(key)
 	tweenTime = tweenTime and Style.Duration(tweenTime) or 0
+
+	-- A running tween would keep pushing its old target colour, so always stop it first.
+	local tweens = Theme._tweens[object]
+	if tweens and tweens[property] then
+		tweens[property]:Cancel()
+		tweens[property] = nil
+	end
+
 	if tweenTime > 0 then
-		TweenService:Create(object, TweenInfo.new(tweenTime, Style.EasingStyle, Enum.EasingDirection.Out), {
+		local tween = TweenService:Create(object, TweenInfo.new(tweenTime, Style.EasingStyle, Enum.EasingDirection.Out), {
 			[property] = color,
-		}):Play()
+		})
+		if not tweens then
+			tweens = {}
+			Theme._tweens[object] = tweens
+		end
+		tweens[property] = tween
+		tween.Completed:Connect(function()
+			if tweens[property] == tween then
+				tweens[property] = nil
+			end
+		end)
+		tween:Play()
 	else
 		object[property] = color
 	end
@@ -204,6 +224,14 @@ function Theme.Unbind(object, property)
 end
 
 function Theme.Refresh()
+	-- Cancel colour tweens still in flight; otherwise they finish on the old theme's colour.
+	for object, tweens in pairs(Theme._tweens) do
+		for property, tween in pairs(tweens) do
+			tween:Cancel()
+			tweens[property] = nil
+		end
+		Theme._tweens[object] = nil
+	end
 	for object, map in pairs(Theme._registry) do
 		if object.Parent == nil then
 			Theme._registry[object] = nil
@@ -256,7 +284,7 @@ function Theme.List()
 	return table.clone(Theme.Order)
 end
 
-Theme.Current = table.clone(Theme.Presets.Eclipse)
+Theme.Current = table.clone(Theme.Presets.Onyx)
 Library.Theme = Theme
 
 return Theme

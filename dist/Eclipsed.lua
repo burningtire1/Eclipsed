@@ -4342,13 +4342,14 @@ local Theme = {
 	Presets = {},
 	Order = {},
 	Current = {},
-	Name = "Eclipse",
+	Name = "Onyx",
 	Keys = {
 		"Background", "Sidebar", "Section", "Element", "ElementHover", "Border",
 		"Text", "SubText", "Placeholder", "Accent", "AccentText",
 		"Success", "Warning", "Error",
 	},
 	_registry = {}, -- [Instance] = { [property] = themeKey }
+	_tweens = {}, -- [Instance] = { [property] = Tween } running colour tweens
 	_listeners = {},
 }
 
@@ -4514,10 +4515,29 @@ function Theme.Set(object, property, key, tweenTime)
 	entry[property] = key
 	local color = Theme.Get(key)
 	tweenTime = tweenTime and Style.Duration(tweenTime) or 0
+
+	-- A running tween would keep pushing its old target colour, so always stop it first.
+	local tweens = Theme._tweens[object]
+	if tweens and tweens[property] then
+		tweens[property]:Cancel()
+		tweens[property] = nil
+	end
+
 	if tweenTime > 0 then
-		TweenService:Create(object, TweenInfo.new(tweenTime, Style.EasingStyle, Enum.EasingDirection.Out), {
+		local tween = TweenService:Create(object, TweenInfo.new(tweenTime, Style.EasingStyle, Enum.EasingDirection.Out), {
 			[property] = color,
-		}):Play()
+		})
+		if not tweens then
+			tweens = {}
+			Theme._tweens[object] = tweens
+		end
+		tweens[property] = tween
+		tween.Completed:Connect(function()
+			if tweens[property] == tween then
+				tweens[property] = nil
+			end
+		end)
+		tween:Play()
 	else
 		object[property] = color
 	end
@@ -4532,6 +4552,14 @@ function Theme.Unbind(object, property)
 end
 
 function Theme.Refresh()
+	-- Cancel colour tweens still in flight; otherwise they finish on the old theme's colour.
+	for object, tweens in pairs(Theme._tweens) do
+		for property, tween in pairs(tweens) do
+			tween:Cancel()
+			tweens[property] = nil
+		end
+		Theme._tweens[object] = nil
+	end
 	for object, map in pairs(Theme._registry) do
 		if object.Parent == nil then
 			Theme._registry[object] = nil
@@ -4584,7 +4612,7 @@ function Theme.List()
 	return table.clone(Theme.Order)
 end
 
-Theme.Current = table.clone(Theme.Presets.Eclipse)
+Theme.Current = table.clone(Theme.Presets.Onyx)
 Library.Theme = Theme
 
 return Theme
@@ -6107,7 +6135,7 @@ __modules["Window/Window"] = function()
 		Size = UDim2.fromOffset(720, 480),
 		MinSize = Vector2.new(560, 380),
 		SidebarWidth = 196,
-		Theme = "Eclipse",                   -- preset name or custom table
+		Theme = "Onyx",                      -- preset name or custom table (a theme saved by the user wins)
 		Accent = nil,                        -- Color3 override
 		ToggleStyle = "Checkbox" | "Switch",
 		ToggleKey = Enum.KeyCode.RightShift,
@@ -6200,6 +6228,28 @@ function Library:CreateWindow(options)
 	env.__EclipsedWindows[window.Title] = window
 
 	window.Config = Config.new(window, options)
+
+	-- Apply the user's saved interface choices before anything is drawn, so the UI never
+	-- starts in the default theme and switches later (the settings tab re-applies them too).
+	local saved = window.Config.Meta.Interface
+	if typeof(saved.Eclipsed_Theme) == "string" and Theme.Presets[saved.Eclipsed_Theme] then
+		Theme.Apply(saved.Eclipsed_Theme)
+	end
+	if typeof(saved.Eclipsed_Accent) == "table" and typeof(saved.Eclipsed_Accent.Hex) == "string" then
+		local ok, color = pcall(Color3.fromHex, saved.Eclipsed_Accent.Hex)
+		if ok then
+			Theme.SetColor("Accent", color)
+		end
+	end
+	if typeof(saved.Eclipsed_Scale) == "number" then
+		window.UserScale = math.clamp(saved.Eclipsed_Scale / 100, 0.3, 2)
+	end
+	if typeof(saved.Eclipsed_AutoScale) == "boolean" then
+		window.AutoScale = saved.Eclipsed_AutoScale
+	end
+	if typeof(saved.Eclipsed_MenuKey) == "table" and typeof(saved.Eclipsed_MenuKey.Key) == "string" then
+		window.ToggleKey = saved.Eclipsed_MenuKey.Key
+	end
 
 	local size = ToSize(options.Size, UDim2.fromOffset(720, 480))
 

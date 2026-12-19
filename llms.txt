@@ -39,7 +39,7 @@ Window -> Panel -> Element (a floating card holding the same elements as a secti
 ## CreateWindow options (all optional)
 
 Title (string), Subtitle (string), Icon (Molto name, overrides Logo), Logo (nil = built-in logo | asset id | image URL | false),
-Size (UDim2, default 720x480), MinSize (Vector2), SidebarWidth (number), Theme ("Eclipse" | "Onyx" | "Midnight" | "Crimson" | "Emerald" | "Amber" | "Rose" | "Daylight" | table),
+Size (UDim2, default 720x480), MinSize (Vector2), SidebarWidth (number), Theme ("Onyx" (default) | "Eclipse" | "Midnight" | "Crimson" | "Emerald" | "Amber" | "Rose" | "Daylight" | table),
 Accent (Color3), ToggleStyle ("Checkbox" | "Switch"), ToggleKey (Enum.KeyCode, default RightShift), Scale (number), AutoScale (bool),
 Resizable (bool), Search (bool), Watermark (bool | { Text, Game, FPS, Ping, Time, TimeFormat }), KeybindList (bool),
 MobileButton (bool, default auto on touch devices), User ({ Name, Plan, Status, Avatar, Mask } | false),

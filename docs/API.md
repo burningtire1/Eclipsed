@@ -76,7 +76,7 @@ local Window = Eclipsed:CreateWindow(options)
 | `Size` | UDim2 / Vector2 | `720 x 480` | Window size in pixels |
 | `MinSize` | Vector2 | `560 x 380` | Smallest size when resizing |
 | `SidebarWidth` | number | `196` | Sidebar width in pixels |
-| `Theme` | string / table | `"Eclipse"` | Preset name or custom colour table |
+| `Theme` | string / table | `"Onyx"` | Preset name or custom colour table. A theme the user picked in the settings tab overrides it |
 | `Accent` | Color3 | nil | Overrides the theme's accent colour |
 | `ToggleStyle` | string | `"Checkbox"` | Default toggle look: `"Checkbox"` or `"Switch"` |
 | `ToggleKey` | KeyCode / string | `RightShift` | Key that opens and closes the menu |
@@ -624,7 +624,7 @@ SettingsTab:AddSection({ Title = "My Extra Settings" })  -- it's a normal tab
 
 ## Themes
 
-Presets: `Eclipse` (default), `Onyx`, `Midnight`, `Crimson`, `Emerald`, `Amber`, `Rose`, `Daylight`.
+Presets: `Onyx` (default), `Eclipse`, `Midnight`, `Crimson`, `Emerald`, `Amber`, `Rose`, `Daylight`.
 
 ```lua
 Eclipsed:SetTheme("Midnight")

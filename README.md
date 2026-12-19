@@ -63,7 +63,7 @@ local Window = Eclipsed:CreateWindow({
 	Size = UDim2.fromOffset(720, 480),
 	MinSize = Vector2.new(560, 380),
 	SidebarWidth = 196,
-	Theme = "Eclipse",                    -- or a custom table
+	Theme = "Onyx",                       -- or a custom table; a theme the user saved wins
 	Accent = nil,                         -- Color3 override
 	ToggleStyle = "Checkbox",             -- or "Switch"
 	ToggleKey = Enum.KeyCode.RightShift,
@@ -206,7 +206,7 @@ Other ways to customize:
 
 ## Themes
 
-Presets: `Eclipse` (default, purple), `Onyx`, `Midnight`, `Crimson`, `Emerald`, `Amber`, `Rose`, `Daylight`.
+Presets: `Onyx` (default, black and white), `Eclipse` (purple), `Midnight`, `Crimson`, `Emerald`, `Amber`, `Rose`, `Daylight`.
 
 ```lua
 Eclipsed:SetTheme("Midnight")
