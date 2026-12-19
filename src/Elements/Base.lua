@@ -128,6 +128,21 @@ local function IsSingle(condition)
 	return typeof(condition) == "table" and (typeof(condition[1]) == "string" or condition.Flag ~= nil)
 end
 
+-- Removes a destroyed element / section from every watcher list.
+function Base.Unwatch(target)
+	for _, dependency in ipairs(target._deps or {}) do
+		local watchers = dependency.Flag and Library._depWatchers[dependency.Flag]
+		local index = watchers and table.find(watchers, target)
+		if index then
+			table.remove(watchers, index)
+		end
+	end
+	local index = table.find(Library._globalDepWatchers, target)
+	if index then
+		table.remove(Library._globalDepWatchers, index)
+	end
+end
+
 -- Adds condition(s) to target._deps and registers the watchers.
 function Base.AddDependency(target, condition, expected)
 	target._deps = target._deps or {}
@@ -465,10 +480,7 @@ function Element:Destroy()
 			table.remove(self.Container.Elements, index)
 		end
 	end
-	local globalIndex = table.find(Library._globalDepWatchers, self)
-	if globalIndex then
-		table.remove(Library._globalDepWatchers, globalIndex)
-	end
+	Base.Unwatch(self)
 	local keybindIndex = table.find(Library._keybinds, self)
 	if keybindIndex then
 		table.remove(Library._keybinds, keybindIndex)

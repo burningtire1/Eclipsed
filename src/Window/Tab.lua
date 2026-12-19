@@ -15,6 +15,7 @@
 		DependsOn = { "Flag", value } | function() return bool end | { cond, cond },
 	})
 	Section.Toggle -> the header toggle element (Get / Set / OnChanged), when Toggle was given
+	Section:Destroy() / Tab:RemoveSection(section) remove a section at runtime (its flags go too)
 
 	Tab:Select(), Tab:SetTitle(t), Tab:SetBadge(n | nil)
 	Section:SetTitle(t), Section:SetCollapsed(bool), Section:SetVisible(bool)
@@ -375,6 +376,7 @@ function Tab:AddSection(options)
 	end
 
 	local section = setmetatable({}, Section)
+	section.Side = side
 	section.Window = self.Window
 	section.Tab = self
 	section.Title = options.Title or "Section"
@@ -387,7 +389,7 @@ function Tab:AddSection(options)
 		Name = section.Title,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = #self.Sections + 1,
+		LayoutOrder = options.LayoutOrder or (#self.Sections + 1),
 		Theme = { BackgroundColor3 = "Section" },
 		Parent = side == "Left" and self.Left or self.Right,
 	}, { Util.Corner("Section"), Util.Stroke("Border"), Util.List("Vertical", 0) })
@@ -510,6 +512,45 @@ end
 function Section:_CheckDeps()
 	self._depHidden = not Base.EvaluateDeps(self._deps)
 	self:_UpdateVisibility()
+end
+
+-- Removes the section and every element in it (their flags and saved values go with them).
+function Section:Destroy()
+	if self._destroyed then
+		return
+	end
+	self:Clear()
+	if self.Toggle then
+		self.Toggle:Destroy()
+	end
+	self._destroyed = true
+	local tab = self.Tab
+	local index = table.find(tab.Sections, self)
+	if index then
+		table.remove(tab.Sections, index)
+	end
+	if self.Side == "Left" then
+		tab._leftCount = math.max(tab._leftCount - 1, 0)
+	else
+		tab._rightCount = math.max(tab._rightCount - 1, 0)
+	end
+	Base.Unwatch(self)
+	self.Card:Destroy()
+end
+Section.Remove = Section.Destroy
+
+function Tab:RemoveSection(section)
+	if section and section.Tab == self then
+		section:Destroy()
+	end
+	return self
+end
+
+function Tab:ClearSections()
+	for index = #self.Sections, 1, -1 do
+		self.Sections[index]:Destroy()
+	end
+	return self
 end
 
 function Section:Clear()

@@ -71,6 +71,10 @@ Section:AddDropdown("Flag", { Title = "", Values = { "A", "B" }, Default = "A", 
 Section:AddDropdown("Flag", { Title = "Player", SpecialType = "Player", AllowNull = true })  -- live player-name list
 -- methods: SetValues(list) (alias Refresh), AddValue(v), RemoveValue(v), Open(), Close()
 
+-- Chipset: one-click pills that wrap onto more lines. Callback(list) when Multi (default), Callback(value) otherwise
+Section:AddChipset("Flag", { Title = "", Values = { "T1", "T2", "T3" }, Default = { "T1" }, Multi = true, Callback = function(list) end })
+-- same as Section:AddDropdown("Flag", { Style = "Chips", ... }). Methods: SetValues, AddValue, RemoveValue, SelectAll(), Clear()
+
 -- Input: Callback(string), or number when Numeric. Fires on Enter / focus lost unless Live = true
 Section:AddInput("Flag", { Title = "", Placeholder = "", Default = "", Numeric = false, MaxLength = nil, Live = false, Callback = function(v) end })
 
@@ -84,7 +88,7 @@ Section:AddColorPicker("Flag", { Title = "", Default = Color3.new(1, 1, 1), Tran
 -- No flag:
 Section:AddButton({ Title = "", Description = "", Icon = nil, Style = "Primary" | nil, Confirm = false, Callback = function() end })
 Section:AddButton("Title", function() end)
-Section:AddButtonRow({ { Title = "A", Callback = fn }, { Title = "B", Confirm = true, Callback = fn } })
+Section:AddButtonRow({ { Title = "A", Callback = fn }, { Title = "B", Confirm = true, Callback = fn } })  -- 2-5 buttons side by side on one row
 Section:AddLabel("text")                                   -- :SetText(t), :SetColor(c)
 Section:AddLabel({ Text = "", Color = "SubText", TextSize = 13, Align = "Left" })
 Section:AddParagraph({ Title = "", Content = "" })          -- :SetContent(t)
@@ -95,6 +99,10 @@ Section:AddStats({ Columns = 3, Items = { { Id = "fps", Title = "fps", Value = "
 Section:AddImage({ Image = 123456, Height = 100, Caption = "TEXT" })                         -- :SetImage, :SetCaption
 Section:AddProgress({ Title = "", Value = 0, Max = 100 })                                    -- :SetValue(n)
 ```
+
+## Sections at runtime
+
+Sections can be added at any time and removed with `Section:Destroy()` (alias `Remove`), `Tab:RemoveSection(section)` or `Tab:ClearSections()`. Destroying a section destroys its elements and their flags. Give each dynamic card's flags a unique id, such as `"Path" .. id .. "_Spawn"`.
 
 ## Other APIs
 
@@ -171,6 +179,9 @@ Eclipsed:Notify({ Title = "My Hub", Content = "Loaded.", Type = "Success" })
 - Using `Default` to force a value every run. A saved value overrides `Default`. Use `Save = false` when a value must not persist.
 - Calling `SetStyle` after `CreateWindow` and expecting sizes to change. Only theme colours update live.
 - Adding an "Enabled" toggle as the first row of a section. Use `AddSection({ Toggle = { Flag = "X" } })` for a header toggle.
+- Using a multi-select Dropdown for short options like tiers. Use `AddChipset` so they show inline as pills.
+- Stacking short buttons vertically. Use `AddButtonRow` to put 2-5 of them on one row.
+- Routing many similar cards through one "Configure X" selector. Create one section per item and `:Destroy()` it when removed.
 - Writing visibility logic by hand with `:SetVisible` inside callbacks. Use `DependsOn = { {"A", true}, {"B", false} }` or `Condition = function() ... end`.
 - Inventing elements that don't exist (there is no AddColorWheel, AddSearchBar or AddCheckbox; a checkbox is AddToggle with Style = "Checkbox").
 - Using icon names with prefixes like "lucide:house". Use "house".

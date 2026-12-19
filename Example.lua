@@ -105,6 +105,7 @@ Character:AddButton({ Title = "Randomize Character", Description = "Rolls you a 
 
 local Spins = MainMenu:AddSection({ Title = "Spins", Icon = "dices", Side = "Left" })
 Spins:AddLabel("Spins left: -")
+Spins:AddChipset("SpinTiers", { Title = "Tiers", Values = { "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9" }, Default = { "T1" } })
 Spins:AddDropdown("SpinRaces", {
 	Title = "Races",
 	Description = "Stops once it lands one",

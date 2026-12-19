@@ -9,7 +9,7 @@ This is the complete reference for every object, option and method. For a quick 
 3. [Window](#window)
 4. [Categories, tabs and sections](#categories-tabs-and-sections)
 5. [Elements: shared options and methods](#elements-shared-options-and-methods)
-6. [Value elements](#value-elements): Toggle, Slider, Dropdown, Input, Keybind, ColorPicker
+6. [Value elements](#value-elements): Toggle, Slider, Dropdown, Chipset, Input, Keybind, ColorPicker
 7. [Action and display elements](#action-and-display-elements): Button, ButtonRow, Label, Paragraph, Divider, Spacer, Table, Stats, Image, Progress
 8. [Panels](#panels)
 9. [Dialogs](#dialogs)
@@ -152,7 +152,31 @@ local Section = Home:AddSection({ Title = "Profile", Icon = "user", Side = "Left
 | `Toggle` | nil | Puts a toggle in the header (see below) |
 | `DependsOn` / `Condition` | nil | Hides the whole section unless the [condition](#conditions) passes |
 
-**Section methods:** every element constructor, plus `SetTitle(text)`, `SetCollapsed(bool)`, `SetVisible(bool)`, `DependsOn(condition)`, `SetCondition(fn)` and `Clear()` (destroys all its elements).
+**Section methods:** every element constructor, plus `SetTitle(text)`, `SetCollapsed(bool)`, `SetVisible(bool)`, `DependsOn(condition)`, `SetCondition(fn)`, `Clear()` (destroys all its elements) and `Destroy()` (removes the section; alias `Remove`).
+
+**Extra section option:** `LayoutOrder` sets the position within the column. By default sections appear in the order they were created.
+
+### Adding and removing sections at runtime
+
+Sections can be created and destroyed at any time, for example one card per path:
+
+```lua
+local Paths = Main:AddTab({ Title = "Paths", Icon = "route" })
+local cards = {}
+
+local function AddPath(id)
+	local card = Paths:AddSection({ Title = "Path " .. id, Icon = "map-pin" })
+	card:AddDropdown("Path" .. id .. "_Spawn", { Title = "Spawn", Values = { "Bronze", "Silver" } })
+	card:AddChipset("Path" .. id .. "_Pickaxes", { Title = "Required Pickaxes", Values = { "T1", "T2", "T3" } })
+	card:AddButton({ Title = "Remove Path", Confirm = true, Callback = function()
+		card:Destroy()                  -- or Paths:RemoveSection(card)
+		cards[id] = nil
+	end })
+	cards[id] = card
+end
+```
+
+`Tab:RemoveSection(section)` and `Tab:ClearSections()` work too. Destroying a section destroys its elements, so their flags leave `Eclipsed.Flags` and stop being saved. Use flags that include the section's id so each card keeps its own values.
 
 ### Section header toggle
 
@@ -309,6 +333,27 @@ Section:AddDropdown("Mode", {
 
 * Saved value: the value, or a list of values when `Multi`.
 * Methods: `Set(value or list, silent)`, `SetValues(list)` (alias `Refresh`), `AddValue(v)`, `RemoveValue(v)`, `Open()`, `Close()`.
+
+### Chipset
+
+A row of small pills that toggle with one click. They wrap onto more lines when needed, which makes them good for short options like `T1`–`T9`.
+
+```lua
+Section:AddChipset("Tiers", {
+	Title = "Pickaxe Tiers",
+	Values = { "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9" },
+	Default = { "T1", "T2" },        -- a list when Multi; a single value otherwise
+	Multi = true,                    -- false: only one chip at a time
+	AllowNull = true,                -- single mode: clicking the selected chip clears it
+	ChipHeight = 24, MinChipWidth = 34, Gap = 6,
+	Callback = function(selected) end,  -- Multi: list of values. Single: value or nil
+})
+Section:AddDropdown("Tiers", { Style = "Chips", Values = {...} })   -- same thing
+```
+
+* Saved value: the list of selected values (or the single value).
+* Methods: `Set(list or value, silent)`, `SetValues(list)` (alias `Refresh`), `AddValue(v)`, `RemoveValue(v)`, `SelectAll()`, `Clear()`.
+* Alias: `AddChips`.
 
 ### Input
 

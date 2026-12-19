@@ -20,6 +20,7 @@ require("Elements/ColorPicker")
 require("Elements/Button")
 require("Elements/Slider")
 require("Elements/Dropdown")
+require("Elements/Chipset")
 require("Elements/Input")
 require("Elements/Display")
 

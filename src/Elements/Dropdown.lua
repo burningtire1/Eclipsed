@@ -32,6 +32,9 @@ local Players = Services.Players
 
 function Mixin:AddDropdown(a, b)
 	local flag, options = Base.ParseArgs(a, b)
+	if options.Style == "Chips" then
+		return self:AddChipset(flag, options)
+	end
 	local element = Base.New(self, "Dropdown", flag, options)
 
 	element.Multi = options.Multi == true
