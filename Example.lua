@@ -16,7 +16,6 @@ Eclipsed:SetStyle({
 local Window = Eclipsed:CreateWindow({
 	Title = "Eclipsed",
 	Subtitle = "v" .. Eclipsed.Version,
-	Icon = "moon",
 	Size = UDim2.fromOffset(740, 500),
 	Theme = "Eclipse",
 	ToggleKey = Enum.KeyCode.RightShift,
@@ -29,7 +28,7 @@ local Window = Eclipsed:CreateWindow({
 
 local Main = Window:AddCategory("Main")
 local Home = Main:AddTab({ Title = "Home", Icon = "house" })
-local MainMenu = Main:AddTab({ Title = "Main Menu", Icon = "log-in", Badge = 1 })
+local MainMenu = Main:AddTab({ Title = "Main Menu", Icon = "log-in" })
 
 -- Home: profile + live status (like the second screenshot)
 local Profile = Home:AddSection({ Title = "Profile", Icon = "user", Side = "Left" })
@@ -181,13 +180,6 @@ World:AddSlider("ClockTime", { Title = "Time of Day", Min = 0, Max = 24, Increme
 World:AddProgress({ Title = "Season Pass", Value = 42, Max = 100 })
 World:AddDivider("Info")
 World:AddParagraph({ Title = "About Visuals", Content = "Colors save with your config. Right-click a keybind chip to change its mode." })
-
---// Floating panel (like the "Features" panel in the first screenshot) ------------------------
-
-local Features = Window:AddPanel({ Title = "Features", Icon = "list-checks", Position = UDim2.fromOffset(24, 220), Width = 205 })
-for _, name in ipairs({ "Show Level", "Show Race", "Show Lineage", "Nen Bar", "Boxes", "Health Bar", "Custom cursor" }) do
-	Features:AddToggle("Feature_" .. string.gsub(name, "%s", ""), { Title = name, Default = true })
-end
 
 --// Settings ----------------------------------------------------------------------------------
 

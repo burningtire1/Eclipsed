@@ -181,12 +181,51 @@ function Util.Color(object, property, color)
 	end
 end
 
+local WebImages = {}
+
+-- Downloads an image URL once, caches it in the workspace and returns a custom asset id.
+-- Needs HttpGet + writefile + getcustomasset (most executors). Returns "" when unsupported.
+function Util.WebImage(url)
+	local cached = WebImages[url]
+	if cached ~= nil then
+		return cached
+	end
+	local getAsset = (typeof(getcustomasset) == "function" and getcustomasset)
+		or (typeof(getsynasset) == "function" and getsynasset)
+		or nil
+	local result = ""
+	if getAsset and Services.FS.Supported then
+		local folder = "Eclipsed/assets"
+		local name = string.sub(string.gsub(url, "[^%w%.]", "_"), -80)
+		local path = folder .. "/" .. name
+		if not Services.FS.Read(path) then
+			local ok, data = pcall(function()
+				return game:HttpGet(url)
+			end)
+			if ok and typeof(data) == "string" and #data > 0 then
+				Services.FS.EnsureFolder(folder)
+				Services.FS.Write(path, data)
+			end
+		end
+		local ok, asset = pcall(getAsset, path)
+		if ok and typeof(asset) == "string" then
+			result = asset
+		end
+	end
+	WebImages[url] = result
+	return result
+end
+
+-- Accepts an asset id (number or digits), an rbxasset string or an http(s) URL.
 function Util.Image(value)
 	if value == nil then
 		return ""
 	end
 	if typeof(value) == "number" or string.match(tostring(value), "^%d+$") then
 		return "rbxassetid://" .. tostring(value)
+	end
+	if string.find(tostring(value), "^https?://") then
+		return Util.WebImage(tostring(value))
 	end
 	return tostring(value)
 end

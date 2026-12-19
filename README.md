@@ -46,7 +46,8 @@ See [Example.lua](Example.lua) for a demo of every feature.
 local Window = Eclipsed:CreateWindow({
 	Title = "Eclipsed",
 	Subtitle = "v1.0",
-	Icon = "moon",                        -- Molto icon name or asset id
+	Icon = nil,                           -- Molto icon name (accent tinted); nil uses Logo
+	Logo = nil,                           -- asset id or image URL; defaults to the Eclipsed logo, false = none
 	Size = UDim2.fromOffset(720, 480),
 	MinSize = Vector2.new(560, 380),
 	SidebarWidth = 196,
@@ -114,7 +115,7 @@ Section:AddDivider("Optional text")
 Section:AddSpacer(8)
 Section:AddTable({ Columns = { "What", "Now" }, Widths = { 0.4, 0.6 }, Rows = { { "Coins", { Text = "31,800", Color = "Accent" } } } })
 Section:AddStats({ Columns = 3, Items = { { Id = "fps", Title = "fps", Value = "60" } } })   -- :Set(id, value)
-Section:AddImage({ Image = 1234567, Height = 100, Caption = "PROFILE" })
+Section:AddImage({ Image = 1234567, Height = 100, Caption = "PROFILE" })     -- Image also accepts a URL
 Section:AddProgress({ Title = "Season Pass", Value = 40, Max = 100 })                       -- :SetValue(n)
 ```
 

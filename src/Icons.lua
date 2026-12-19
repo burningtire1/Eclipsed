@@ -51,7 +51,8 @@ function Icons.Get(name)
 		return nil
 	end
 	if typeof(name) == "number" or string.match(tostring(name), "^%d+$") or string.find(tostring(name), "rbxasset", 1, true) or string.find(tostring(name), "^https?://") then
-		return { Image = Util.Image(name) }
+		local image = Util.Image(name)
+		return image ~= "" and { Image = image } or nil
 	end
 	local key = Icons.Provider .. ":" .. name
 	local cached = Icons._cache[key]

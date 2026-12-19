@@ -329,7 +329,7 @@ function Window:_BuildMobileButton(options)
 		Theme = { BackgroundColor3 = "Sidebar", TextColor3 = "Accent" },
 		Parent = self.Gui,
 	}, { Util.Round(), Util.Stroke("Accent", 1.5) })
-	local _, found = Icons.Create(options.Icon or "moon", 22, "Accent", {
+	local _, found = Icons.Create(self.LogoImage, 24, options.Icon and "Accent" or "Text", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Parent = button,

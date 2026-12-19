@@ -3,7 +3,8 @@
 	local Window = Eclipsed:CreateWindow({
 		Title = "Eclipsed",
 		Subtitle = "v1.0",
-		Icon = "moon",                       -- Molto icon name or asset id
+		Icon = nil,                          -- Molto icon name (tinted with the accent colour)
+		Logo = Eclipsed.Logo,                -- image asset id or URL, used when Icon is nil; false = none
 		Size = UDim2.fromOffset(720, 480),
 		MinSize = Vector2.new(560, 380),
 		SidebarWidth = 196,
@@ -182,13 +183,20 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(1, 0, 0, Style.HeaderHeight),
 		Parent = sidebar,
 	})
-	local _, hasLogo = Icons.Create(options.Icon, 22, "Accent", {
+	local logoImage = options.Icon
+	local logoTint = "Accent"
+	if not logoImage and options.Logo ~= false then
+		logoImage = options.Logo or Library.Logo
+		logoTint = "Text"
+	end
+	local _, hasLogo = Icons.Create(logoImage, 26, logoTint, {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 0),
+		Position = UDim2.new(0, 14, 0.5, 0),
 		Parent = header,
 	})
-	local textX = hasLogo and 46 or 16
+	window.LogoImage = logoImage
+	local textX = hasLogo and 48 or 16
 	window.TitleLabel = Text({
 		Name = "Title",
 		Text = window.Title,

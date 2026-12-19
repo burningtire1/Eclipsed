@@ -198,14 +198,19 @@ function Window:_NewTab(category, options)
 		Visible = false,
 		Theme = { ScrollBarImageColor3 = "Border" },
 		Parent = self.Pages,
-	}, { Util.Padding(2, Style.PagePadding, Style.PagePadding, Style.PagePadding) })
+	})
+	-- Padding lives on this frame, not the ScrollingFrame: a UIPadding on a ScrollingFrame
+	-- doesn't shrink scale-sized children, which pushed the right column past the edge.
+	local pad = Style.PagePadding
 	local columns = Create("Frame", {
 		Name = "Columns",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
+		Position = UDim2.fromOffset(pad, 2),
+		Size = UDim2.new(1, -pad * 2, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Parent = page,
-	})
+	}, { Create("UIPadding", { PaddingBottom = UDim.new(0, pad) }) })
+	tab.Columns = columns
 	tab.Left = Create("Frame", {
 		Name = "Left",
 		BackgroundTransparency = 1,
@@ -306,7 +311,7 @@ end
 -- Two columns normally, one column when the window is narrow.
 function Tab:_UpdateColumns()
 	local scale = self.Window._scale or 1
-	local width = self.Page.AbsoluteSize.X / math.max(scale, 0.01)
+	local width = self.Columns.AbsoluteSize.X / math.max(scale, 0.01)
 	local single = width > 0 and width < (self.Window.Options.SingleColumnWidth or 470)
 	self._single = single
 	if single then

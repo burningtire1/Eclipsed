@@ -2946,7 +2946,8 @@ function Icons.Get(name)
 		return nil
 	end
 	if typeof(name) == "number" or string.match(tostring(name), "^%d+$") or string.find(tostring(name), "rbxasset", 1, true) or string.find(tostring(name), "^https?://") then
-		return { Image = Util.Image(name) }
+		local image = Util.Image(name)
+		return image ~= "" and { Image = image } or nil
 	end
 	local key = Icons.Provider .. ":" .. name
 	local cached = Icons._cache[key]
@@ -3064,6 +3065,7 @@ local Library = {
 	-- Behaviour
 	NotifyOnError = true, -- show a toast when a callback errors
 	FontFamily = nil, -- nil = Builder Sans; set a font family json path to override
+	Logo = "https://raw.githubusercontent.com/burningtire1/Eclipsed/main/assets/logo.png",
 
 	-- Internal
 	_connections = {},
@@ -4514,12 +4516,51 @@ function Util.Color(object, property, color)
 	end
 end
 
+local WebImages = {}
+
+-- Downloads an image URL once, caches it in the workspace and returns a custom asset id.
+-- Needs HttpGet + writefile + getcustomasset (most executors). Returns "" when unsupported.
+function Util.WebImage(url)
+	local cached = WebImages[url]
+	if cached ~= nil then
+		return cached
+	end
+	local getAsset = (typeof(getcustomasset) == "function" and getcustomasset)
+		or (typeof(getsynasset) == "function" and getsynasset)
+		or nil
+	local result = ""
+	if getAsset and Services.FS.Supported then
+		local folder = "Eclipsed/assets"
+		local name = string.sub(string.gsub(url, "[^%w%.]", "_"), -80)
+		local path = folder .. "/" .. name
+		if not Services.FS.Read(path) then
+			local ok, data = pcall(function()
+				return game:HttpGet(url)
+			end)
+			if ok and typeof(data) == "string" and #data > 0 then
+				Services.FS.EnsureFolder(folder)
+				Services.FS.Write(path, data)
+			end
+		end
+		local ok, asset = pcall(getAsset, path)
+		if ok and typeof(asset) == "string" then
+			result = asset
+		end
+	end
+	WebImages[url] = result
+	return result
+end
+
+-- Accepts an asset id (number or digits), an rbxasset string or an http(s) URL.
 function Util.Image(value)
 	if value == nil then
 		return ""
 	end
 	if typeof(value) == "number" or string.match(tostring(value), "^%d+$") then
 		return "rbxassetid://" .. tostring(value)
+	end
+	if string.find(tostring(value), "^https?://") then
+		return Util.WebImage(tostring(value))
 	end
 	return tostring(value)
 end
@@ -5023,7 +5064,7 @@ function Window:_BuildMobileButton(options)
 		Theme = { BackgroundColor3 = "Sidebar", TextColor3 = "Accent" },
 		Parent = self.Gui,
 	}, { Util.Round(), Util.Stroke("Accent", 1.5) })
-	local _, found = Icons.Create(options.Icon or "moon", 22, "Accent", {
+	local _, found = Icons.Create(self.LogoImage, 24, options.Icon and "Accent" or "Text", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Parent = button,
@@ -5468,14 +5509,19 @@ function Window:_NewTab(category, options)
 		Visible = false,
 		Theme = { ScrollBarImageColor3 = "Border" },
 		Parent = self.Pages,
-	}, { Util.Padding(2, Style.PagePadding, Style.PagePadding, Style.PagePadding) })
+	})
+	-- Padding lives on this frame, not the ScrollingFrame: a UIPadding on a ScrollingFrame
+	-- doesn't shrink scale-sized children, which pushed the right column past the edge.
+	local pad = Style.PagePadding
 	local columns = Create("Frame", {
 		Name = "Columns",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
+		Position = UDim2.fromOffset(pad, 2),
+		Size = UDim2.new(1, -pad * 2, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Parent = page,
-	})
+	}, { Create("UIPadding", { PaddingBottom = UDim.new(0, pad) }) })
+	tab.Columns = columns
 	tab.Left = Create("Frame", {
 		Name = "Left",
 		BackgroundTransparency = 1,
@@ -5576,7 +5622,7 @@ end
 -- Two columns normally, one column when the window is narrow.
 function Tab:_UpdateColumns()
 	local scale = self.Window._scale or 1
-	local width = self.Page.AbsoluteSize.X / math.max(scale, 0.01)
+	local width = self.Columns.AbsoluteSize.X / math.max(scale, 0.01)
 	local single = width > 0 and width < (self.Window.Options.SingleColumnWidth or 470)
 	self._single = single
 	if single then
@@ -5758,7 +5804,8 @@ __modules["Window/Window"] = function()
 	local Window = Eclipsed:CreateWindow({
 		Title = "Eclipsed",
 		Subtitle = "v1.0",
-		Icon = "moon",                       -- Molto icon name or asset id
+		Icon = nil,                          -- Molto icon name (tinted with the accent colour)
+		Logo = Eclipsed.Logo,                -- image asset id or URL, used when Icon is nil; false = none
 		Size = UDim2.fromOffset(720, 480),
 		MinSize = Vector2.new(560, 380),
 		SidebarWidth = 196,
@@ -5937,13 +5984,20 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(1, 0, 0, Style.HeaderHeight),
 		Parent = sidebar,
 	})
-	local _, hasLogo = Icons.Create(options.Icon, 22, "Accent", {
+	local logoImage = options.Icon
+	local logoTint = "Accent"
+	if not logoImage and options.Logo ~= false then
+		logoImage = options.Logo or Library.Logo
+		logoTint = "Text"
+	end
+	local _, hasLogo = Icons.Create(logoImage, 26, logoTint, {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 0),
+		Position = UDim2.new(0, 14, 0.5, 0),
 		Parent = header,
 	})
-	local textX = hasLogo and 46 or 16
+	window.LogoImage = logoImage
+	local textX = hasLogo and 48 or 16
 	window.TitleLabel = Text({
 		Name = "Title",
 		Text = window.Title,
