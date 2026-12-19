@@ -158,7 +158,7 @@ Eclipsed:SetStyle({
 	WindowRadius = 10, SectionRadius = 8, ElementRadius = 6, SmallRadius = 4, StrokeThickness = 1,
 	-- sizes
 	HeaderHeight = 58, FooterHeight = 64, TopbarHeight = 54, TabHeight = 32,
-	SectionHeaderHeight = 40, ElementHeight = 30, SearchWidth = 170,
+	SectionHeaderHeight = 40, ElementHeight = 30, SearchWidth = 170, LogoSize = 18, MobileLogoSize = 20,
 	-- spacing
 	PagePadding = 16, ColumnGap = 12, SectionSpacing = 12, SectionPadding = 14, ElementSpacing = 10,
 	-- text

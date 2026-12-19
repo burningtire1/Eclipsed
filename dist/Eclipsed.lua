@@ -4034,6 +4034,8 @@ local Style = {
 	SectionHeaderHeight = 40,
 	ElementHeight = 30, -- buttons, dropdowns, inputs
 	SearchWidth = 170,
+	LogoSize = 18, -- sidebar logo
+	MobileLogoSize = 20, -- logo on the floating mobile button
 
 	-- Spacing
 	PagePadding = 16,
@@ -5131,7 +5133,7 @@ function Window:_BuildMobileButton(options)
 		Theme = { BackgroundColor3 = "Sidebar", TextColor3 = "Accent" },
 		Parent = self.Gui,
 	}, { Util.Round(), Util.Stroke("Accent", 1.5) })
-	local found = self:_CreateLogo(button, 24, {
+	local found = self:_CreateLogo(button, Style.MobileLogoSize, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 	})
@@ -6051,11 +6053,11 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(1, 0, 0, Style.HeaderHeight),
 		Parent = sidebar,
 	})
-	local hasLogo = window:_CreateLogo(header, 26, {
+	local hasLogo = window:_CreateLogo(header, Style.LogoSize, {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 14, 0.5, 0),
+		Position = UDim2.new(0, 16, 0.5, 0),
 	})
-	local textX = hasLogo and 48 or 16
+	local textX = hasLogo and (16 + Style.LogoSize + 12) or 16
 	window.TitleLabel = Text({
 		Name = "Title",
 		Text = window.Title,

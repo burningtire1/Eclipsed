@@ -28,6 +28,8 @@ local Style = {
 	SectionHeaderHeight = 40,
 	ElementHeight = 30, -- buttons, dropdowns, inputs
 	SearchWidth = 170,
+	LogoSize = 18, -- sidebar logo
+	MobileLogoSize = 20, -- logo on the floating mobile button
 
 	-- Spacing
 	PagePadding = 16,

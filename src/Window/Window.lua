@@ -184,11 +184,11 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(1, 0, 0, Style.HeaderHeight),
 		Parent = sidebar,
 	})
-	local hasLogo = window:_CreateLogo(header, 26, {
+	local hasLogo = window:_CreateLogo(header, Style.LogoSize, {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 14, 0.5, 0),
+		Position = UDim2.new(0, 16, 0.5, 0),
 	})
-	local textX = hasLogo and 48 or 16
+	local textX = hasLogo and (16 + Style.LogoSize + 12) or 16
 	window.TitleLabel = Text({
 		Name = "Title",
 		Text = window.Title,
