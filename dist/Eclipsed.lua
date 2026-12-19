@@ -3271,7 +3271,11 @@ function Library:_SafeCall(fn, ...)
 		return
 	end
 	local args = table.pack(...)
+	local elevate = self._elevate
 	task.spawn(function()
+		if elevate then
+			elevate()
+		end
 		local ok, err = pcall(fn, table.unpack(args, 1, args.n))
 		if not ok then
 			warn("[Eclipsed] Callback error: " .. tostring(err))
@@ -3409,6 +3413,7 @@ require("Settings")
 
 local UserInputService = Services.UserInputService
 
+Library._elevate = Services.Elevate
 Library.Icons = Icons
 Library.Util = Util
 Library.Style = Style
@@ -3538,6 +3543,7 @@ function Library:Unload()
 		return
 	end
 	self.Unloaded = true
+	Services.Elevate()
 	for _, fn in ipairs(self._onUnload) do
 		local ok, err = pcall(fn)
 		if not ok then
@@ -3556,7 +3562,7 @@ function Library:Unload()
 	self._keybinds = {}
 	self._listening = nil
 	if self._overlay then
-		self._overlay:Destroy()
+		Services.SafeDestroy(self._overlay)
 		self._overlay = nil
 		self._notifyHolder = nil
 	end
@@ -3861,6 +3867,69 @@ function Services.ProtectGui(gui)
 		return
 	end
 	gui.Parent = Services.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Some executors run signal callbacks (button clicks) at a lower thread identity, which
+-- can't destroy GUIs parented to gethui() / CoreGui. Raise it again when possible.
+local SetIdentity = (typeof(setthreadidentity) == "function" and setthreadidentity)
+	or (typeof(set_thread_identity) == "function" and set_thread_identity)
+	or (typeof(setidentity) == "function" and setidentity)
+	or (typeof(syn) == "table" and typeof(syn.set_thread_identity) == "function" and syn.set_thread_identity)
+	or nil
+
+function Services.Elevate()
+	if SetIdentity then
+		pcall(SetIdentity, 8)
+	end
+end
+
+-- A thread created now (while the library loads in the executor's own thread) keeps the
+-- executor's identity forever. Work sent here runs with full permissions even when the
+-- caller is a low-identity click handler. The work must not yield.
+local Worker = coroutine.create(function(job)
+	while true do
+		local ok, err = pcall(job)
+		if not ok then
+			warn("[Eclipsed] " .. tostring(err))
+		end
+		job = coroutine.yield()
+	end
+end)
+
+function Services.RunPrivileged(job)
+	if coroutine.status(Worker) == "suspended" then
+		local ok = coroutine.resume(Worker, job)
+		if ok then
+			return
+		end
+	end
+	Services.Elevate()
+	local ok, err = pcall(job)
+	if not ok then
+		warn("[Eclipsed] " .. tostring(err))
+	end
+end
+
+-- Destroys a GUI even from a low-identity thread; hides it if it still can't be destroyed.
+function Services.SafeDestroy(instance)
+	if not instance then
+		return
+	end
+	Services.Elevate()
+	local destroyed = false
+	Services.RunPrivileged(function()
+		instance:Destroy()
+		destroyed = true
+	end)
+	if destroyed then
+		return
+	end
+	pcall(function()
+		instance.Enabled = false
+	end)
+	pcall(function()
+		instance.Visible = false
+	end)
 end
 
 function Services.GetEnv()
@@ -6861,6 +6930,7 @@ function Window:Destroy()
 		return
 	end
 	self._destroyed = true
+	Services.Elevate()
 	if self.Config then
 		pcall(self.Config.Flush, self.Config)
 		self.Config._destroyed = true
@@ -6883,7 +6953,7 @@ function Window:Destroy()
 		end
 	end
 	if self.Gui then
-		self.Gui:Destroy()
+		Services.SafeDestroy(self.Gui)
 	end
 	local index = table.find(Library.Windows, self)
 	if index then

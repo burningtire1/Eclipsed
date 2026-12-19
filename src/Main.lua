@@ -32,6 +32,7 @@ require("Settings")
 
 local UserInputService = Services.UserInputService
 
+Library._elevate = Services.Elevate
 Library.Icons = Icons
 Library.Util = Util
 Library.Style = Style
@@ -161,6 +162,7 @@ function Library:Unload()
 		return
 	end
 	self.Unloaded = true
+	Services.Elevate()
 	for _, fn in ipairs(self._onUnload) do
 		local ok, err = pcall(fn)
 		if not ok then
@@ -179,7 +181,7 @@ function Library:Unload()
 	self._keybinds = {}
 	self._listening = nil
 	if self._overlay then
-		self._overlay:Destroy()
+		Services.SafeDestroy(self._overlay)
 		self._overlay = nil
 		self._notifyHolder = nil
 	end

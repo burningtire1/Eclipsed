@@ -734,6 +734,7 @@ function Window:Destroy()
 		return
 	end
 	self._destroyed = true
+	Services.Elevate()
 	if self.Config then
 		pcall(self.Config.Flush, self.Config)
 		self.Config._destroyed = true
@@ -756,7 +757,7 @@ function Window:Destroy()
 		end
 	end
 	if self.Gui then
-		self.Gui:Destroy()
+		Services.SafeDestroy(self.Gui)
 	end
 	local index = table.find(Library.Windows, self)
 	if index then

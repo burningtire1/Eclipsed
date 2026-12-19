@@ -40,7 +40,11 @@ function Library:_SafeCall(fn, ...)
 		return
 	end
 	local args = table.pack(...)
+	local elevate = self._elevate
 	task.spawn(function()
+		if elevate then
+			elevate()
+		end
 		local ok, err = pcall(fn, table.unpack(args, 1, args.n))
 		if not ok then
 			warn("[Eclipsed] Callback error: " .. tostring(err))
