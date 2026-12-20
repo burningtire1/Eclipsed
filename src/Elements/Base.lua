@@ -266,6 +266,9 @@ function Base.Row(element, leftInset)
 		LayoutOrder = 1,
 		Parent = element.Inner,
 	})
+	if (Style.RowPadding or 0) > 0 then
+		Util.Padding(Style.RowPadding, Style.RowPadding, 0, 0).Parent = row
+	end
 	local addons = Create("Frame", {
 		Name = "Addons",
 		BackgroundTransparency = 1,

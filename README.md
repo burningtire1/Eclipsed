@@ -72,6 +72,7 @@ local Window = Eclipsed:CreateWindow({
 	Watermark = true,                     -- or { Text = "My Hub" }
 	KeybindList = false,
 	MobileButton = nil,                   -- nil = only on touch devices
+	MobileLayout = nil,                   -- phone layout; nil = only on touch devices, true to preview on PC
 	User = { Name = nil, Plan = "Free", Status = nil, Avatar = nil, Mask = true }, -- or false
 	ConfigFolder = "Eclipsed/MyGame",
 	SaveConfig = true, AutoSave = true, AutoLoad = true,

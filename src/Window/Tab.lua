@@ -91,10 +91,30 @@ function Window:AddCategory(options)
 	category.Holder = holder
 	category.Chevron = chevron
 
-	header.MouseButton1Click:Connect(function()
-		category:SetCollapsed(not category.Collapsed)
-	end)
-	if options.Collapsed then
+	-- Phone rail: no room for names, so a category is just a thin divider and can't collapse.
+	if self.Mobile then
+		header.Size = UDim2.new(1, 0, 0, 11)
+		header.AutoButtonColor = false
+		for _, child in ipairs(header:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child.Visible = false
+			end
+		end
+		Create("Frame", {
+			Name = "Line",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -12, 0, 1),
+			Theme = { BackgroundColor3 = "Border" },
+			Parent = header,
+		})
+		header.Visible = #self.Categories > 0 -- no divider above the first group
+	else
+		header.MouseButton1Click:Connect(function()
+			category:SetCollapsed(not category.Collapsed)
+		end)
+	end
+	if options.Collapsed and not self.Mobile then
 		category:SetCollapsed(true)
 	end
 
@@ -148,7 +168,7 @@ function Window:_NewTab(category, options)
 	local indicator = Create("Frame", {
 		Name = "Indicator",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, -11, 0.5, 0),
+		Position = UDim2.new(0, 1 - self:_TabInset(), 0.5, 0),
 		Size = UDim2.new(0, 3, 0, 0),
 		Visible = Style.TabIndicator,
 		Theme = { BackgroundColor3 = "Accent" },
@@ -190,6 +210,24 @@ function Window:_NewTab(category, options)
 
 	tab.Button, tab.Indicator, tab.Icon, tab.Label = button, indicator, icon, label
 	tab.Badge, tab.BadgeLabel = badge, badgeLabel
+	tab._hasIcon = hasIcon
+
+	-- Phone rail: icon only (or the first letters of the title), badge as a corner pip.
+	if self.Mobile then
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromOffset(18, 18)
+		label.Visible = not hasIcon
+		label.Position = UDim2.new()
+		label.Size = UDim2.fromScale(1, 1)
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.TextTruncate = Enum.TextTruncate.None
+		label.Text = tab:_ShortTitle()
+		badge.AnchorPoint = Vector2.new(1, 0)
+		badge.Position = UDim2.new(1, -2, 0, 2)
+		badge.Size = UDim2.fromOffset(0, 14)
+		badgeLabel.TextSize = 9
+	end
 
 	--// Page
 	local page = Create("ScrollingFrame", {
@@ -331,6 +369,11 @@ function Tab:_UpdateColumns()
 	end
 end
 
+function Tab:_ShortTitle()
+	local short = string.match(self.Title, "[%w]+") or self.Title
+	return string.upper(string.sub(short, 1, 1)) .. string.lower(string.sub(short, 2, 2))
+end
+
 function Tab:Select()
 	self.Window:SelectTab(self)
 	return self
@@ -338,7 +381,7 @@ end
 
 function Tab:SetTitle(text)
 	self.Title = text
-	self.Label.Text = text
+	self.Label.Text = self.Window.Mobile and self:_ShortTitle() or text
 	self.Button.Name = text
 	if self.Window.ActiveTab == self then
 		self.Window.CrumbTab.Text = text

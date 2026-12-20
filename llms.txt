@@ -42,7 +42,7 @@ Title (string), Subtitle (string), Icon (Molto name, overrides Logo), Logo (nil 
 Size (UDim2, default 720x480), MinSize (Vector2), SidebarWidth (number), Theme ("Onyx" (default) | "Eclipse" | "Midnight" | "Crimson" | "Emerald" | "Amber" | "Rose" | "Daylight" | table),
 Accent (Color3), ToggleStyle ("Checkbox" | "Switch"), ToggleKey (Enum.KeyCode, default RightShift), Scale (number), AutoScale (bool),
 Resizable (bool), Search (bool), Watermark (bool | { Text, Game, FPS, Ping, Time, TimeFormat }), KeybindList (bool),
-MobileButton (bool, default auto on touch devices), User ({ Name, Plan, Status, Avatar, Mask } | false),
+MobileButton (bool, default auto on touch devices), MobileLayout (bool, default auto on touch devices: full-screen window, icon-only sidebar, taller rows, no tooltips; true previews it on PC), User ({ Name, Plan, Status, Avatar, Mask } | false),
 ConfigFolder (string), SaveConfig (bool), AutoSave (bool), AutoLoad (bool), IconProvider (string), Font (string), Style (table), ReplacePrevious (bool).
 
 ## Element signatures
@@ -185,3 +185,4 @@ Eclipsed:Notify({ Title = "My Hub", Content = "Loaded.", Type = "Success" })
 - Writing visibility logic by hand with `:SetVisible` inside callbacks. Use `DependsOn = { {"A", true}, {"B", false} }` or `Condition = function() ... end`.
 - Inventing elements that don't exist (there is no AddColorWheel, AddSearchBar or AddCheckbox; a checkbox is AddToggle with Style = "Checkbox").
 - Using icon names with prefixes like "lucide:house". Use "house".
+- Leaving tabs without an Icon. On phones the sidebar is icon-only, so an icon-less tab shows just two letters.

@@ -31,6 +31,23 @@ local Style = {
 	LogoSize = 18, -- sidebar logo
 	MobileLogoSize = 20, -- logo on the floating mobile button
 
+	-- Phone layout (window option MobileLayout; nil = on for touch-only devices)
+	MobileSidebarWidth = 60, -- icon-only sidebar rail
+	MobileSearchWidth = 120,
+	MobileMargin = 8, -- gap between the window and the screen edge
+	MobileMaxSize = Vector2.new(920, 640), -- tablets get a centred window, not the whole screen
+	Mobile = { -- applied on top of the values above when the phone layout is on
+		ElementHeight = 36,
+		TabHeight = 40,
+		SectionHeaderHeight = 44,
+		TopbarHeight = 50,
+		ElementSpacing = 12,
+		RowPadding = 4,
+		PagePadding = 12,
+		ColumnGap = 10,
+	},
+	RowPadding = 0, -- extra top/bottom padding on toggle / keybind / colour rows (bigger tap area)
+
 	-- Spacing
 	PagePadding = 16,
 	ColumnGap = 12,

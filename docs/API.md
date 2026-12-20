@@ -88,6 +88,8 @@ local Window = Eclipsed:CreateWindow(options)
 | `Watermark` | bool / table | `false` | `true`, or `{ Enabled, Text, Game, FPS, Ping, Time, TimeFormat }` |
 | `KeybindList` | boolean | `false` | Shows the keybind list overlay at start |
 | `MobileButton` | boolean | auto | Floating toggle button. Defaults to on for touch devices with no mouse |
+| `MobileLayout` | boolean | auto | Phone layout (see [Phone layout](#phone-layout)). Defaults to on for touch devices with no mouse; `true` forces it (handy for testing on PC), `false` turns it off |
+| `MobileSidebarWidth` | number | 60 | Width of the icon-only sidebar in the phone layout |
 | `User` | table / false | `{}` | Profile footer: `{ Name, Plan, Status, Avatar, UserId, Mask = true }`. `false` hides it |
 | `ConfigFolder` | string | `"Eclipsed/<PlaceId>"` | Where configs are saved |
 | `SaveConfig` | boolean | `true` | Turns the whole save system on or off |
@@ -711,6 +713,10 @@ Style holds everything that isn't a colour. Set it **before** `CreateWindow`, ei
 | `TabHeight`, `SectionHeaderHeight`, `ElementHeight` | 32, 40, 30 | Row heights |
 | `SearchWidth` | 170 | Search box width |
 | `LogoSize`, `MobileLogoSize` | 18, 20 | Logo size in the sidebar and on the mobile button |
+| `RowPadding` | 0 | Extra top/bottom padding on toggle, keybind and colour rows |
+| `MobileSidebarWidth`, `MobileSearchWidth`, `MobileMargin` | 60, 120, 8 | Phone layout: sidebar rail width, search width, gap to the screen edge |
+| `MobileMaxSize` | 920x640 | Phone layout: largest window size (tablets get a centred window) |
+| `Mobile` | table | Style values applied on top when the phone layout is on. Default `{ ElementHeight = 36, TabHeight = 40, SectionHeaderHeight = 44, TopbarHeight = 50, ElementSpacing = 12, RowPadding = 4, PagePadding = 12, ColumnGap = 10 }`. Change it with `SetStyle({ Mobile = { ElementHeight = 40 } })` |
 | `PagePadding`, `ColumnGap`, `SectionSpacing`, `SectionPadding`, `ElementSpacing` | 16, 12, 12, 14, 10 | Spacing |
 | `TextScale` | 1 | Multiplies every text size |
 | `Font` | nil | Font family json path; nil = Builder Sans |
@@ -723,6 +729,25 @@ Style holds everything that isn't a colour. Set it **before** `CreateWindow`, ei
 | `NotificationWidth`, `NotificationDuration` | 300, 5 | |
 | `Icons` | table | Icons the UI itself uses: `Search, Minimize, Close, Chevron, Breadcrumb, Check, Lock, Keybinds, Panel, Info, Success, Warning, Error` |
 | `Strings` | table | Every built-in text: `Search, NoResults, DropdownSearch, DropdownEmpty, MultiEmpty, Confirm, Locked, Keybinds, NoKeybinds, ReopenHint, ReopenHintMobile, CloseTitle, CloseContent, Cancel, Unload, Plan`. `%s` marks where a value is inserted |
+
+---
+
+## Phone layout
+
+On touch-only devices (or with `MobileLayout = true`) the window switches to a phone layout when it is created:
+
+- The window fills the screen inside the safe area (clear of the notch and Roblox's top-bar buttons), up to `Style.MobileMaxSize`, and re-fits when the phone rotates. It can't be dragged or resized.
+- The sidebar becomes an icon-only rail. Tabs show just their icon; a tab with no icon shows the first two letters of its title. Badges become a small corner pip, categories become thin dividers, and the profile shows only the avatar. The breadcrumb shows only the tab name.
+- Rows get taller (`Style.Mobile`), so toggles, buttons and dropdowns are easier to tap.
+- Pages drop to one column automatically when the content area is narrow (portrait).
+- Hover tooltips are turned off, and the floating reopen button is shown.
+
+Give every tab an `Icon` so the rail stays readable. The layout is picked once, at `CreateWindow`.
+
+```lua
+local Window = Eclipsed:CreateWindow({ Title = "My Hub", MobileLayout = true }) -- preview the phone layout on PC
+print(Window.Mobile) -- true when the phone layout is on
+```
 
 ---
 

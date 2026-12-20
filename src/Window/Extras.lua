@@ -68,6 +68,10 @@ function Window:_BuildTooltip()
 end
 
 function Window:_AttachTooltip(object, text)
+	-- Hover tooltips stick after a tap on touch screens, so phones skip them.
+	if self.Mobile or (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) then
+		return
+	end
 	object.MouseEnter:Connect(function()
 		if not self._tip then
 			return
@@ -315,7 +319,7 @@ end
 function Window:_BuildMobileButton(options)
 	local show = options.MobileButton
 	if show == nil then
-		show = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+		show = self.Mobile or (UserInputService.TouchEnabled and not UserInputService.MouseEnabled)
 	end
 	if not show then
 		return

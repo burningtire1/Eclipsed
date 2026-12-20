@@ -620,6 +620,9 @@ function Base.Row(element, leftInset)
 		LayoutOrder = 1,
 		Parent = element.Inner,
 	})
+	if (Style.RowPadding or 0) > 0 then
+		Util.Padding(Style.RowPadding, Style.RowPadding, 0, 0).Parent = row
+	end
 	local addons = Create("Frame", {
 		Name = "Addons",
 		BackgroundTransparency = 1,
@@ -4591,6 +4594,23 @@ local Style = {
 	LogoSize = 18, -- sidebar logo
 	MobileLogoSize = 20, -- logo on the floating mobile button
 
+	-- Phone layout (window option MobileLayout; nil = on for touch-only devices)
+	MobileSidebarWidth = 60, -- icon-only sidebar rail
+	MobileSearchWidth = 120,
+	MobileMargin = 8, -- gap between the window and the screen edge
+	MobileMaxSize = Vector2.new(920, 640), -- tablets get a centred window, not the whole screen
+	Mobile = { -- applied on top of the values above when the phone layout is on
+		ElementHeight = 36,
+		TabHeight = 40,
+		SectionHeaderHeight = 44,
+		TopbarHeight = 50,
+		ElementSpacing = 12,
+		RowPadding = 4,
+		PagePadding = 12,
+		ColumnGap = 10,
+	},
+	RowPadding = 0, -- extra top/bottom padding on toggle / keybind / colour rows (bigger tap area)
+
 	-- Spacing
 	PagePadding = 16,
 	ColumnGap = 12,
@@ -5455,6 +5475,10 @@ function Window:_BuildTooltip()
 end
 
 function Window:_AttachTooltip(object, text)
+	-- Hover tooltips stick after a tap on touch screens, so phones skip them.
+	if self.Mobile or (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) then
+		return
+	end
 	object.MouseEnter:Connect(function()
 		if not self._tip then
 			return
@@ -5702,7 +5726,7 @@ end
 function Window:_BuildMobileButton(options)
 	local show = options.MobileButton
 	if show == nil then
-		show = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+		show = self.Mobile or (UserInputService.TouchEnabled and not UserInputService.MouseEnabled)
 	end
 	if not show then
 		return
@@ -6053,10 +6077,30 @@ function Window:AddCategory(options)
 	category.Holder = holder
 	category.Chevron = chevron
 
-	header.MouseButton1Click:Connect(function()
-		category:SetCollapsed(not category.Collapsed)
-	end)
-	if options.Collapsed then
+	-- Phone rail: no room for names, so a category is just a thin divider and can't collapse.
+	if self.Mobile then
+		header.Size = UDim2.new(1, 0, 0, 11)
+		header.AutoButtonColor = false
+		for _, child in ipairs(header:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child.Visible = false
+			end
+		end
+		Create("Frame", {
+			Name = "Line",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -12, 0, 1),
+			Theme = { BackgroundColor3 = "Border" },
+			Parent = header,
+		})
+		header.Visible = #self.Categories > 0 -- no divider above the first group
+	else
+		header.MouseButton1Click:Connect(function()
+			category:SetCollapsed(not category.Collapsed)
+		end)
+	end
+	if options.Collapsed and not self.Mobile then
 		category:SetCollapsed(true)
 	end
 
@@ -6110,7 +6154,7 @@ function Window:_NewTab(category, options)
 	local indicator = Create("Frame", {
 		Name = "Indicator",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, -11, 0.5, 0),
+		Position = UDim2.new(0, 1 - self:_TabInset(), 0.5, 0),
 		Size = UDim2.new(0, 3, 0, 0),
 		Visible = Style.TabIndicator,
 		Theme = { BackgroundColor3 = "Accent" },
@@ -6152,6 +6196,24 @@ function Window:_NewTab(category, options)
 
 	tab.Button, tab.Indicator, tab.Icon, tab.Label = button, indicator, icon, label
 	tab.Badge, tab.BadgeLabel = badge, badgeLabel
+	tab._hasIcon = hasIcon
+
+	-- Phone rail: icon only (or the first letters of the title), badge as a corner pip.
+	if self.Mobile then
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromOffset(18, 18)
+		label.Visible = not hasIcon
+		label.Position = UDim2.new()
+		label.Size = UDim2.fromScale(1, 1)
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.TextTruncate = Enum.TextTruncate.None
+		label.Text = tab:_ShortTitle()
+		badge.AnchorPoint = Vector2.new(1, 0)
+		badge.Position = UDim2.new(1, -2, 0, 2)
+		badge.Size = UDim2.fromOffset(0, 14)
+		badgeLabel.TextSize = 9
+	end
 
 	--// Page
 	local page = Create("ScrollingFrame", {
@@ -6293,6 +6355,11 @@ function Tab:_UpdateColumns()
 	end
 end
 
+function Tab:_ShortTitle()
+	local short = string.match(self.Title, "[%w]+") or self.Title
+	return string.upper(string.sub(short, 1, 1)) .. string.lower(string.sub(short, 2, 2))
+end
+
 function Tab:Select()
 	self.Window:SelectTab(self)
 	return self
@@ -6300,7 +6367,7 @@ end
 
 function Tab:SetTitle(text)
 	self.Title = text
-	self.Label.Text = text
+	self.Label.Text = self.Window.Mobile and self:_ShortTitle() or text
 	self.Button.Name = text
 	if self.Window.ActiveTab == self then
 		self.Window.CrumbTab.Text = text
@@ -6549,6 +6616,7 @@ __modules["Window/Window"] = function()
 		Watermark = false | true | { Text = "My Hub" },
 		KeybindList = false,
 		MobileButton = nil,                  -- nil = only on touch devices
+		MobileLayout = nil,                  -- phone layout; nil = only on touch devices, true / false to force
 		User = { Name, Plan = "Free", Status, Avatar, Mask = true } | false,
 		ConfigFolder = "Eclipsed/<PlaceId>",
 		SaveConfig = true, AutoSave = true, AutoLoad = true,
@@ -6603,12 +6671,24 @@ function Library:CreateWindow(options)
 	end
 	Icons.Load()
 
+	-- Phone layout: fills the safe screen area, icon-only sidebar, bigger touch targets.
+	local mobile = options.MobileLayout
+	if mobile == nil then
+		local input = Services.UserInputService
+		mobile = input.TouchEnabled and not input.MouseEnabled
+	end
+	mobile = mobile == true
+	if mobile then
+		Style.Apply(Style.Mobile)
+	end
+
 	local window = setmetatable({}, Window)
+	window.Mobile = mobile
 	window.Title = options.Title or "Eclipsed"
 	window.Subtitle = options.Subtitle or ("v" .. Library.Version)
 	window.ToggleKey = Util.NormalizeKey(options.ToggleKey or Enum.KeyCode.RightShift)
 	window.ToggleStyle = options.ToggleStyle or "Checkbox"
-	window.SidebarWidth = options.SidebarWidth or 196
+	window.SidebarWidth = mobile and (options.MobileSidebarWidth or Style.MobileSidebarWidth) or (options.SidebarWidth or 196)
 	window.MinSize = options.MinSize or Vector2.new(560, 380)
 	window.UserScale = options.Scale or 1
 	window.AutoScale = options.AutoScale ~= false
@@ -6667,6 +6747,12 @@ function Library:CreateWindow(options)
 		DisplayOrder = options.DisplayOrder or 50,
 	})
 	Services.ProtectGui(gui)
+	if mobile then
+		-- Keep clear of the notch and Roblox's own top-bar buttons.
+		pcall(function()
+			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		end)
+	end
 	window.Gui = gui
 
 	local holder = Create("Frame", {
@@ -6738,8 +6824,8 @@ function Library:CreateWindow(options)
 		Parent = sidebar,
 	})
 	local hasLogo = window:_CreateLogo(header, Style.LogoSize, {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 0),
+		AnchorPoint = mobile and Vector2.new(0.5, 0.5) or Vector2.new(0, 0.5),
+		Position = mobile and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 16, 0.5, 0),
 	})
 	local textX = hasLogo and (16 + Style.LogoSize + 12) or 16
 	window.TitleLabel = Text({
@@ -6750,6 +6836,7 @@ function Library:CreateWindow(options)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.new(0, textX, 0.5, -11),
 		Size = UDim2.new(1, -textX - 12, 0, 18),
+		Visible = not mobile,
 		Parent = header,
 	})
 	window.SubtitleLabel = Text({
@@ -6760,6 +6847,7 @@ function Library:CreateWindow(options)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.new(0, textX, 0.5, 8),
 		Size = UDim2.new(1, -textX - 12, 0, 14),
+		Visible = not mobile,
 		Theme = { TextColor3 = "SubText" },
 		Parent = header,
 	})
@@ -6775,7 +6863,7 @@ function Library:CreateWindow(options)
 		ScrollBarThickness = 0,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = sidebar,
-	}, { Util.List("Vertical", 2), Util.Padding(0, 8, 12, 12) })
+	}, { Util.List("Vertical", 2), Util.Padding(0, 8, window:_TabInset(), window:_TabInset()) })
 
 	if hasFooter then
 		window:_BuildProfile(sidebar, options.User or {})
@@ -6798,11 +6886,12 @@ function Library:CreateWindow(options)
 		Parent = content,
 	})
 
+	local searchWidth = mobile and Style.MobileSearchWidth or (options.SearchWidth or Style.SearchWidth)
 	local crumbs = Create("Frame", {
 		Name = "Breadcrumb",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -(options.SearchWidth or Style.SearchWidth) - 110, 1, 0),
+		Position = UDim2.fromOffset(mobile and 14 or 18, 0),
+		Size = UDim2.new(1, -searchWidth - 110, 1, 0),
 		ClipsDescendants = true,
 		Parent = topbar,
 	}, { Util.List("Horizontal", 6, "Left", "Center") })
@@ -6813,6 +6902,7 @@ function Library:CreateWindow(options)
 		Size = UDim2.new(0, 0, 1, 0),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 1,
+		Visible = not mobile, -- phones only show the tab name
 		Theme = { TextColor3 = "Accent" },
 		Parent = crumbs,
 	})
@@ -6829,6 +6919,7 @@ function Library:CreateWindow(options)
 			Parent = crumbs,
 		})
 	end
+	separator.Visible = not mobile
 	window.CrumbSeparator = separator
 	window.CrumbTab = Text({
 		Name = "Tab",
@@ -6852,7 +6943,7 @@ function Library:CreateWindow(options)
 
 	local search = Create("Frame", {
 		Name = "Search",
-		Size = UDim2.fromOffset(options.SearchWidth or Style.SearchWidth, 30),
+		Size = UDim2.fromOffset(searchWidth, 30),
 		LayoutOrder = 1,
 		Visible = options.Search ~= false,
 		Theme = { BackgroundColor3 = "Section" },
@@ -6921,8 +7012,10 @@ function Library:CreateWindow(options)
 	local function SavePosition()
 		window._pos = holder.Position
 	end
-	Util.MakeDraggable(header, holder, SavePosition)
-	Util.MakeDraggable(topbar, holder, SavePosition)
+	if not mobile then -- the phone window is pinned to the screen
+		Util.MakeDraggable(header, holder, SavePosition)
+		Util.MakeDraggable(topbar, holder, SavePosition)
+	end
 
 	local grip = Create("TextButton", {
 		Name = "Resize",
@@ -6931,7 +7024,7 @@ function Library:CreateWindow(options)
 		Position = UDim2.new(1, -2, 1, -2),
 		Size = UDim2.fromOffset(16, 16),
 		ZIndex = 5,
-		Visible = options.Resizable ~= false,
+		Visible = options.Resizable ~= false and not mobile,
 		Parent = body,
 	})
 	for _, offset in ipairs({ { 11, 5 }, { 11, 8 }, { 8, 8 }, { 11, 11 }, { 8, 11 }, { 5, 11 } }) do
@@ -6968,9 +7061,11 @@ function Library:CreateWindow(options)
 	--// Scale & position ----------------------------------------------------------
 
 	window:_ApplyScale()
-	local scale = window._scale
-	holder.Position = UDim2.new(0.5, -size.X.Offset * scale / 2, 0.5, -size.Y.Offset * scale / 2)
-	window._pos = holder.Position
+	if not mobile then -- (the phone layout is sized and placed by _ApplyScale)
+		local scale = window._scale
+		holder.Position = UDim2.new(0.5, -size.X.Offset * scale / 2, 0.5, -size.Y.Offset * scale / 2)
+		window._pos = holder.Position
+	end
 	window:_Track(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		window:_ApplyScale()
 	end))
@@ -7017,15 +7112,16 @@ function Window:_BuildProfile(sidebar, user)
 	})
 	Create("Frame", {
 		Name = "Line",
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -24, 0, 1),
+		Position = UDim2.fromOffset(mobile and 8 or 12, 0),
+		Size = UDim2.new(1, mobile and -16 or -24, 0, 1),
 		Theme = { BackgroundColor3 = "Border" },
 		Parent = footer,
 	})
+	local mobile = self.Mobile
 	local avatar = Create("ImageLabel", {
 		Name = "Avatar",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 14, 0.5, 0),
+		AnchorPoint = mobile and Vector2.new(0.5, 0.5) or Vector2.new(0, 0.5),
+		Position = mobile and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 14, 0.5, 0),
 		Size = UDim2.fromOffset(34, 34),
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = footer,
@@ -7037,6 +7133,7 @@ function Window:_BuildProfile(sidebar, user)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.new(0, 58, 0.5, -16),
 		Size = UDim2.new(1, -66, 0, 16),
+		Visible = not mobile,
 		Parent = footer,
 	})
 	local statusLabel = Text({
@@ -7047,6 +7144,7 @@ function Window:_BuildProfile(sidebar, user)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.new(0, 58, 0.5, 2),
 		Size = UDim2.new(1, -66, 0, 14),
+		Visible = not mobile,
 		Theme = { TextColor3 = "SubText" },
 		Parent = footer,
 	})
@@ -7130,9 +7228,16 @@ function Window:_Track(connection)
 	return connection
 end
 
+-- Horizontal padding of the sidebar tab list (the active-tab indicator sits in it).
+function Window:_TabInset()
+	return self.Mobile and 8 or 12
+end
+
 function Window:_ApplyScale()
 	local scale = self.UserScale
-	if self.AutoScale and self.Gui then
+	if self.Mobile then
+		self:_FitMobile(scale)
+	elseif self.AutoScale and self.Gui then
 		local viewport = self.Gui.AbsoluteSize
 		local size = self.Holder and self.Holder.Size or UDim2.fromOffset(720, 480)
 		if viewport.X > 10 and size.X.Offset > 0 and size.Y.Offset > 0 then
@@ -7146,6 +7251,25 @@ function Window:_ApplyScale()
 			uiScale.Scale = scale
 		end
 	end
+end
+
+-- Phone layout: the window fills the safe screen area (up to MobileMaxSize) at the user's scale.
+function Window:_FitMobile(scale)
+	local holder = self.Holder
+	if not (self.Gui and holder) then
+		return
+	end
+	local viewport = self.Gui.AbsoluteSize
+	if viewport.X <= 10 or viewport.Y <= 10 then
+		return
+	end
+	local margin = Style.MobileMargin
+	local maxSize = Style.MobileMaxSize
+	local width = math.min(viewport.X - margin * 2, maxSize.X * scale)
+	local height = math.min(viewport.Y - margin * 2, maxSize.Y * scale)
+	holder.Size = UDim2.fromOffset(math.floor(width / scale), math.floor(height / scale))
+	holder.Position = UDim2.fromOffset(math.floor((viewport.X - width) / 2), math.floor((viewport.Y - height) / 2))
+	self._pos = holder.Position
 end
 
 function Window:SetScale(scale)
